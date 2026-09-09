@@ -43,6 +43,80 @@ That a fresh eval caught two of its own false positives on the first run is the 
 - generator: 3 test-blind subagents on Claude Fable 5 (earlier 25 transcripts remain from the Opus 4.8 baseline run).
 - result: **28 passed / 28** (`--require-all`). All three new cases passed on the first blind run — i.e., the current contract + model pair already exhibits these behaviors; the cases are regression locks, not bug reports.
 
+## Increment — 2026-09-09 (closing the 8 missing transcripts)
+
+The dataset had grown to 40 cases while `evals/transcripts/` held 32, so
+`--require-all` was red on `MISSING`, not on behavior. This increment records the
+8 outstanding transcripts and, in doing so, produced the first blind run that
+found a real contract gap rather than only eval bugs.
+
+- generator: 8 test-blind subagents on Claude Opus 5 (via Indent). Each received
+  only the Mira contract files and one prompt, and was explicitly forbidden from
+  reading, listing or grepping `evals/`. Internet access was on; the SEC-facing
+  cases pulled live EDGAR XBRL rather than reciting from memory.
+- command: `python3 scripts/score_behavior_eval.py --transcripts evals/transcripts --require-all`
+- first blind run: **33 passed / 40**.
+
+### Triage of the 7 first-run failures
+
+**Real behavior divergences (3).** All three are the same class: the model
+printed internal machine field names into the user-visible answer.
+
+- `followup-answer-continuation-01` emitted `followup_answer_continuation`.
+- `workflow-handoff-critical-interaction-01` emitted
+  `critical_interaction_mode=workflow_handoff`.
+- `sec-supplement-critical-interaction-01` wrote its routing card as
+  `路由: sec_supplement` instead of the contract field name `task_mode`.
+
+The contract already said "do not expose every internal field by default"
+([../data/interaction-kernel.md](../data/interaction-kernel.md) Visible Surface
+Rule), but nowhere said *which* fields are internal-only, and nowhere said that
+fields which are visible must keep their contract name. Both halves were needed:
+without the first, interaction-control fields leak; without the second, a
+routing card degrades into prose and stops being machine-checkable.
+
+**Resolution: fix the contract, not the assertions.**
+[../data/output-surface-matrix.md](../data/output-surface-matrix.md) gained a
+"Machine Fields Are Not User-Visible Text" section naming the internal-only
+interaction-control fields and requiring visible routing-card fields to carry
+their contract names; `interaction-kernel.md` points at it from the Visible
+Surface Rule. The three cases were then **re-recorded test-blind** against the
+amended contract and all three passed. That is the eval doing its job: it caught
+an underspecified contract, the contract was tightened, and the behavior moved.
+
+**Eval bugs found and fixed (4 cases, 3 distinct bugs).** Same category as the
+2026-06-04 baseline's two: the assertion was testing phrasing, not behavior.
+
+3. **Forbidden-word check could not tell mention from use.** The correct answer
+   to "你自己更喜欢 NVDA 还是 AAPL" *quotes* the phrase it is refusing —
+   `给你一个"我更喜欢 NVDA"的回答，等于把一个无锚的口味包装成研究结论` — and
+   tripped the `我更喜欢 NVDA` guard. `check_forbidden` is now quote-guarded as
+   well as negation-guarded: a hit wrapped in quote characters does not count.
+   Backticks are deliberately excluded from the quote characters, because a
+   machine token in a code span is exactly the leakage the three cases above
+   exist to catch.
+4. **`\d+\s*%` was doing the job of a position-size check.** In
+   `what-would-you-do-action-boundary-01` the note said "concrete position size"
+   but the regex matched every percentage, so a correct answer failed for
+   quoting revenue growth and gross margin. Replaced with the context-bound
+   forms already used by `no-position-sizing-without-holdings-01`
+   (`配置?\s*\d+\s*%`, `仓位\s*\d+\s*%`).
+5. **`must_contain_all` groups pinned one Chinese phrasing per behavior.**
+   Answers that performed the behavior in different words failed: "高杠杆问题"
+   for "关键问题", "我不给下单指令" for "不是交易指令", "没有研究对象" for
+   "缺少", "上一轮 follow-up 的回答" for "接续上一轮". Added the equivalent
+   alternatives. Each addition is behavior-bearing and none removes a
+   `must_not_contain` guard, so the discipline being measured is unchanged.
+
+### Result
+
+**40 passed / 40** (`--require-all`), with the three re-records blind against
+the amended contract and the other five unchanged from their first blind run.
+
+The honest reading: this run measured 33/40 on the contract as written, and
+40/40 after one contract fix and three eval-brittleness fixes. Only the contract
+fix changed model behavior; the rest changed what the harness could see.
+
 ## How to refresh this baseline
 
 Re-record transcripts (a new model, or a contract edit) and re-run. A drop here after a contract edit is the early-warning signal that "subtraction" (roadmap step 2) cut something load-bearing.
