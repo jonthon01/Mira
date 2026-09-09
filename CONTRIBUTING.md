@@ -91,6 +91,25 @@ before touching an assertion. A failure is either a real behavior divergence
 (fix the contract) or eval brittleness (fix the harness); relaxing an assertion
 so a transcript passes is neither.
 
+### Past-due `stale_after`
+
+The validator treats two kinds of `stale_after` differently, because they mean
+different things:
+
+- **Archived snapshots** (`cases/`, `reports/`) are dated by construction.
+  Going past `stale_after` is their end state, not a defect — the stop rule in
+  [OPERATING_CONTRACT.md](OPERATING_CONTRACT.md) fires on "past `stale_after`
+  *and the user wants live use*", and each package carries its own
+  `refresh_policy` for exactly that. These roll up into one counted warning.
+  Use `python3 scripts/validate_repo.py --list-archived-stale` to see them
+  individually. Do not "fix" them by moving the date forward; a case is a
+  record of what was known on a date.
+- **Live state** (`memory/research/`, `memory/methodologies/`, anything else)
+  warns per line, and each warning is a real to-do: refresh the research, or
+  mark the object `stale` / `needs_refresh` so the board tells the truth.
+  Moving the date without redoing the work is the one response that is always
+  wrong.
+
 ## Pull Request Checklist
 
 - [ ] The change is scoped to one clear workflow, skill, template, or case.
