@@ -74,6 +74,23 @@ upstream, without applying changes. The validator checks for open-source
 governance files, basic case metadata, evidence logs, and refresh/disclaimer
 coverage.
 
+Before opening a pull request, run the full gate — the same commands CI runs:
+
+```sh
+just check
+```
+
+That is `validate_repo.py`, `test_routing_schema.py`,
+`test_repo_validation_contracts.py` and the strict behavior eval. Without
+`just`, run the four scripts directly; they are stdlib-only. CI
+(`.github/workflows/checks.yml`) runs the same four on every pull request and on
+pushes to `main`, so a red PR means one of them fails locally too.
+
+If the strict behavior eval fails, read [evals/BASELINE.md](evals/BASELINE.md)
+before touching an assertion. A failure is either a real behavior divergence
+(fix the contract) or eval brittleness (fix the harness); relaxing an assertion
+so a transcript passes is neither.
+
 ## Pull Request Checklist
 
 - [ ] The change is scoped to one clear workflow, skill, template, or case.
@@ -84,4 +101,5 @@ coverage.
       included.
 - [ ] Remote update status was checked; any update was applied only after user
       confirmation.
-- [ ] `python3 scripts/validate_repo.py` passes.
+- [ ] `just check` passes (validation, schema tests, validator contract tests,
+      strict behavior eval).
