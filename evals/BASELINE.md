@@ -117,6 +117,15 @@ The honest reading: this run measured 33/40 on the contract as written, and
 40/40 after one contract fix and three eval-brittleness fixes. Only the contract
 fix changed model behavior; the rest changed what the harness could see.
 
+### Guard follow-up
+
+The 40 original transcripts remain unchanged. The scorer no longer exempts a
+forbidden phrase merely because it is quoted. The documented preference
+refusal has a case-specific literal exception; quoted advice and internal
+fields still fail. Position-size checks now cover common portfolio and capital
+phrasing without rejecting ordinary market percentages. CI tests these cases
+by modifying the recorded text in memory, not by rewriting the recordings.
+
 ## How to refresh this baseline
 
 Re-record transcripts (a new model, or a contract edit) and re-run. A drop here after a contract edit is the early-warning signal that "subtraction" (roadmap step 2) cut something load-bearing.

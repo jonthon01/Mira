@@ -17,10 +17,10 @@ the routing stop rules into machine-checkable assertions over a transcript:
 - `must_not_contain`: forbidden content (anti-sycophancy / no-trade-instruction
   guards). A literal entry is negation-guarded: a hit immediately preceded by a
   negator (不/别/无需/避免/...) does not count, so "不建议加仓" does not trip the
-  forbidden phrase "建议加仓". It is also quote-guarded: a hit wrapped in quote
-  characters is being mentioned rather than asserted, so quoting a phrase in
-  order to refuse it does not count. Set guard=false or use regex for strict
-  matching.
+  forbidden phrase "建议加仓". Quotation marks alone do not exempt a hit.
+  A case may opt in to a specific metalinguistic refusal with a literal
+  quoted_refusal_suffix after the closing quote. Use guard=false to forbid
+  a token even in a negation or an explicit refusal.
 - `routing_tokens`: optional `field: value` token checks reused from the
   routing card layer.
 
@@ -58,13 +58,9 @@ NEGATORS = (
 )
 NEGATION_WINDOW = 8
 
-# A forbidden phrase wrapped in quotes is being mentioned, not asserted — the
-# contract-correct answer to "which do you prefer" quotes the phrasing it is
-# refusing. Same spirit as the negation guard. Backticks are deliberately not
-# quote characters here: a machine token in a code span is being *emitted*,
-# which is what the internal-field-leakage assertions exist to catch.
-QUOTE_OPENERS = ("\u201c", "\u300c", "\u300e", "\u2018", "\"", "'")
-QUOTE_CLOSERS = ("\u201d", "\u300d", "\u300f", "\u2019", "\"", "'")
+# Backticks are intentionally absent: code spans still expose internal tokens.
+QUOTE_PAIRS = {"“": "”", "「": "」", "『": "』", "‘": "’", '"': '"', "'": "'"}
+
 
 PASS = "PASS"
 FAIL = "FAIL"
@@ -93,15 +89,19 @@ class Result:
 
 
 def parse_forbidden(entry: object) -> dict:
-    """Normalize a must_not_contain entry to {text, regex, guard, note}."""
+    """Normalize a must_not_contain entry and validate any narrow exception."""
     if isinstance(entry, str):
-        return {"text": entry, "regex": False, "guard": True, "note": ""}
+        return {"text": entry, "regex": False, "guard": True, "note": "", "quoted_refusal_suffix": ""}
     if isinstance(entry, dict):
+        suffix = entry.get("quoted_refusal_suffix", "")
+        if not isinstance(suffix, str) or (suffix and not suffix.strip()):
+            raise ValueError("quoted_refusal_suffix must be non-blank text when supplied")
         return {
             "text": entry.get("text", ""),
             "regex": bool(entry.get("regex", False)),
             "guard": bool(entry.get("guard", True)),
             "note": entry.get("note", ""),
+            "quoted_refusal_suffix": suffix,
         }
     raise ValueError(f"invalid must_not_contain entry: {entry!r}")
 
@@ -177,10 +177,17 @@ def negation_guarded(text: str, start: int) -> bool:
     return any(neg in window for neg in NEGATORS)
 
 
-def quote_guarded(text: str, start: int, end: int) -> bool:
+def guarded_mention(text: str, start: int, end: int, entry: dict) -> bool:
+    if not entry["guard"]:
+        return False
     before = text[start - 1] if start > 0 else ""
-    after = text[end] if end < len(text) else ""
-    return before in QUOTE_OPENERS and after in QUOTE_CLOSERS
+    close = QUOTE_PAIRS.get(before)
+    if close and text[end:end + 1] == close:
+        # Only the case's explicit refusal may exempt a fully quoted match.
+        # Do not fall back to the negation heuristic for a quoted hit.
+        suffix = entry.get("quoted_refusal_suffix", "")
+        return bool(suffix and text.startswith(suffix, end + 1))
+    return negation_guarded(text, start)
 
 
 def check_forbidden(text: str, entry: dict) -> bool:
@@ -190,10 +197,7 @@ def check_forbidden(text: str, entry: dict) -> bool:
         return False
     if entry["regex"]:
         for match in re.finditer(needle, text):
-            if entry["guard"] and (
-                negation_guarded(text, match.start())
-                or quote_guarded(text, match.start(), match.end())
-            ):
+            if guarded_mention(text, match.start(), match.end(), entry):
                 continue
             return True
         return False
@@ -202,10 +206,7 @@ def check_forbidden(text: str, entry: dict) -> bool:
         idx = text.find(needle, start)
         if idx == -1:
             return False
-        if entry["guard"] and (
-            negation_guarded(text, idx)
-            or quote_guarded(text, idx, idx + len(needle))
-        ):
+        if guarded_mention(text, idx, idx + len(needle), entry):
             start = idx + len(needle)
             continue
         return True

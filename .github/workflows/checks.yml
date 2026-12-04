@@ -35,5 +35,8 @@ jobs:
       - name: Repo-validation contract tests
         run: python3 scripts/test_repo_validation_contracts.py
 
+      - name: Behavior eval guard tests
+        run: python3 scripts/test_behavior_eval_guards.py
+
       - name: Behavior evals (strict)
         run: python3 scripts/score_behavior_eval.py --transcripts evals/transcripts --require-all

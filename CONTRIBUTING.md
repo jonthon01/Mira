@@ -81,9 +81,9 @@ just check
 ```
 
 That is `validate_repo.py`, `test_routing_schema.py`,
-`test_repo_validation_contracts.py` and the strict behavior eval. Without
-`just`, run the four scripts directly; they are stdlib-only. CI
-(`.github/workflows/checks.yml`) runs the same four on every pull request and on
+`test_repo_validation_contracts.py`, `test_behavior_eval_guards.py` and the
+strict behavior eval. Without `just`, run the five scripts directly; they are
+stdlib-only. CI (`.github/workflows/checks.yml`) runs the same five on every pull request and on
 pushes to `main`, so a red PR means one of them fails locally too.
 
 If the strict behavior eval fails, read [evals/BASELINE.md](evals/BASELINE.md)
@@ -121,4 +121,4 @@ different things:
 - [ ] Remote update status was checked; any update was applied only after user
       confirmation.
 - [ ] `just check` passes (validation, schema tests, validator contract tests,
-      strict behavior eval).
+      behavior eval guard tests, strict behavior eval).
