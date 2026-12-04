@@ -24,6 +24,32 @@ Use these tokens when deciding whether a rule should appear in the answer:
 User instructions can override display style, but not evidence quality,
 refresh, safety or source-boundary discipline.
 
+## Machine Fields Are Not User-Visible Text
+
+The routing state in [../loops/analysis-routing.md](../loops/analysis-routing.md)
+is an internal work state. Its *effects* are visible; its *field names* are not.
+
+Never print an interaction-control field name in the answer. These in
+particular are internal-only and must be rendered as ordinary prose:
+
+- `critical_interaction_step`, `critical_interaction_mode`
+- `followup_prompt_mode`, `followup_waiver_reason`, `followup_answer_continuation`
+- `next_route_if_answered`, `state_update_if_answered`
+- `followup_route_binding`, `followup_object_anchor`, `followup_decision_impact`
+- `active_followup_id`, `active_followup_status`, `answer_match_confidence`
+
+Write "接续上一轮的问题" and "下一步最有用的问题：…，回答后会进入 expectation-map"
+rather than `critical_interaction_mode=followup_answer_continuation`. Printing
+the field name tells the user which box was ticked; writing the sentence does
+the work the box stands for.
+
+The visible routing card is the exception, not a loophole. Fields the matrix
+below marks `brief_visible` or `full_visible` — `task_mode`, `research_object`,
+`market_scope`, `time_boundary`, `depth_mode`, `primary_skill_or_loop`,
+`routing_basis`, triggered gates, `readiness_level`, refresh conditions — are
+shown, and when shown they carry their contract field name so the card stays
+machine-checkable. Write `task_mode: sec_supplement`, not `路由: sec_supplement`.
+
 ## Core Matrix
 
 | discipline | quick_map | standard | deep_dive |
@@ -124,3 +150,5 @@ PM review or portfolio construction. Minimum visible surface:
 - hiding triggered risks such as quant dependency or actionability pressure
 - showing package-only artifacts before they improve the answer
 - omitting refresh conditions because the answer is short
+- printing internal interaction-control field names instead of the sentence
+  they stand for

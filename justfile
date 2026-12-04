@@ -32,8 +32,16 @@ eval-strict:
 test:
     python3 scripts/test_routing_schema.py
 
-# Everything CI should gate on: strict validation + schema tests + strict behavior eval.
-check: validate test eval-strict
+# Contract tests for validate_repo.py itself (the validator's own teeth).
+test-validator:
+    python3 scripts/test_repo_validation_contracts.py
+
+# Regression tests for the behavior eval scorer.
+test-eval-guards:
+    python3 scripts/test_behavior_eval_guards.py
+
+# Everything CI gates on. Keep in sync with .github/workflows/checks.yml.
+check: validate test test-validator test-eval-guards eval-strict
 
 # Print the routing controlled vocabulary as seen by the machine (schemas/vocab.json).
 vocab:

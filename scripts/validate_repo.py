@@ -196,6 +196,14 @@ READINESS_LEVELS = {
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 DATE_IN_TEXT_RE = re.compile(r"\b(\d{4}-\d{2}-\d{2})\b")
 STALE_AFTER_RE = re.compile(r"stale_after:\s*(\d{4}-\d{2}-\d{2})", re.IGNORECASE)
+
+# Trees that hold dated snapshots rather than live research state. Going past
+# `stale_after` is the documented end state for a snapshot, not a defect: the
+# stop rule in OPERATING_CONTRACT.md fires on "past stale_after *and the user
+# wants live use*", and every package carries its own refresh_policy for that.
+# Warning per line here buried the handful of live-state warnings that are
+# actually actionable, so these roll up into one counted line instead.
+ARCHIVED_STALENESS_ROOTS = ("cases", "reports")
 FIELD_RE = re.compile(r"^-\s*(state|research_action):\s*(.+?)\s*$")
 ROUTING_PROMPT_RE = re.compile(r"^Prompt:\s*`(.+?)`\s*$")
 ROUTING_FIELD_RE = re.compile(r"^-\s*`([^`]+)`:\s*(.+?)\s*$")
@@ -949,10 +957,19 @@ def validate_case_readme(case_dir: Path) -> list[Issue]:
     return issues
 
 
-def validate_staleness(path: Path, as_of: date) -> list[Issue]:
+def is_archived_snapshot(path: Path, root: Path) -> bool:
+    try:
+        parts = path.resolve().relative_to(root.resolve()).parts
+    except (ValueError, OSError):
+        parts = path.parts
+    return bool(parts) and parts[0] in ARCHIVED_STALENESS_ROOTS
+
+
+def validate_staleness(path: Path, as_of: date, root: Path) -> list[Issue]:
     if not path.exists() or path.is_dir():
         return []
 
+    severity = "ARCHIVED" if is_archived_snapshot(path, root) else "WARN"
     issues: list[Issue] = []
     for i, line in enumerate(read_text(path).splitlines(), start=1):
         match = STALE_AFTER_RE.search(line)
@@ -962,13 +979,35 @@ def validate_staleness(path: Path, as_of: date) -> list[Issue]:
         if stale_after < as_of:
             issues.append(
                 Issue(
-                    "WARN",
+                    severity,
                     path,
                     i,
                     f"stale_after {stale_after.isoformat()} is before validation date {as_of.isoformat()}",
                 )
             )
     return issues
+
+
+def rollup_archived_staleness(issues: list[Issue], root: Path) -> list[Issue]:
+    """Collapse per-line archived-snapshot staleness into one counted line."""
+    archived = [issue for issue in issues if issue.severity == "ARCHIVED"]
+    if not archived:
+        return [issue for issue in issues if issue.severity != "ARCHIVED"]
+
+    files = sorted({str(issue.path) for issue in archived})
+    kept = [issue for issue in issues if issue.severity != "ARCHIVED"]
+    kept.append(
+        Issue(
+            "WARN",
+            root,
+            0,
+            f"{len(archived)} past-due stale_after markers across {len(files)} archived "
+            f"snapshot files under {'/, '.join(ARCHIVED_STALENESS_ROOTS)}/ "
+            "(expected for dated snapshots; each package carries its own refresh_policy). "
+            "Run with --list-archived-stale to see them.",
+        )
+    )
+    return kept
 
 
 def first_token_after_heading(lines: list[str], heading: str) -> tuple[int, str] | None:
@@ -1618,7 +1657,7 @@ def validate_repo(root: Path, as_of: date) -> list[Issue]:
         if ignored(path):
             continue
         issues.extend(validate_no_local_absolute_paths(path))
-        issues.extend(validate_staleness(path, as_of))
+        issues.extend(validate_staleness(path, as_of, root))
         issues.extend(validate_markdown_vocabulary(path))
     for path in sorted(root.glob("**/*.csv")):
         if ignored(path):
@@ -1639,7 +1678,7 @@ def validate_repo(root: Path, as_of: date) -> list[Issue]:
     return issues
 
 
-def validate_paths(paths: list[Path], as_of: date) -> list[Issue]:
+def validate_paths(paths: list[Path], as_of: date, root: Path) -> list[Issue]:
     issues: list[Issue] = []
     for path in paths:
         if path.is_dir():
@@ -1652,11 +1691,11 @@ def validate_paths(paths: list[Path], as_of: date) -> list[Issue]:
             if readme.exists():
                 issues.extend(validate_no_local_absolute_paths(readme))
                 issues.extend(validate_case_readme(path))
-                issues.extend(validate_staleness(readme, as_of))
+                issues.extend(validate_staleness(readme, as_of, root))
             for md_path in sorted(path.glob("*.md")):
                 if md_path != readme:
                     issues.extend(validate_no_local_absolute_paths(md_path))
-                    issues.extend(validate_staleness(md_path, as_of))
+                    issues.extend(validate_staleness(md_path, as_of, root))
                     issues.extend(validate_markdown_vocabulary(md_path))
             decision_log = path / "decision-log.csv"
             if decision_log.exists():
@@ -1879,14 +1918,31 @@ def main() -> int:
         default=date.today().isoformat(),
         help="validation date for stale_after checks, in YYYY-MM-DD format",
     )
+    parser.add_argument(
+        "--list-archived-stale",
+        action="store_true",
+        help=(
+            "list every past-due stale_after under cases/ and reports/ instead of "
+            "rolling them up into one counted line"
+        ),
+    )
     args = parser.parse_args()
 
     root = Path(args.root)
     as_of = date.fromisoformat(args.as_of)
     if args.paths:
-        issues = validate_paths([root / path for path in args.paths], as_of)
+        issues = validate_paths([root / path for path in args.paths], as_of, root)
     else:
         issues = validate_repo(root, as_of)
+    if not args.list_archived_stale:
+        issues = rollup_archived_staleness(issues, root)
+    else:
+        issues = [
+            Issue("WARN", issue.path, issue.line, issue.message)
+            if issue.severity == "ARCHIVED"
+            else issue
+            for issue in issues
+        ]
     errors = [issue for issue in issues if issue.severity == "ERROR"]
     warnings = [issue for issue in issues if issue.severity == "WARN"]
 

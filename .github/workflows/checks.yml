@@ -1,0 +1,42 @@
+name: checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: validate + schema tests + behavior evals
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # Every script below is stdlib-only by design (see justfile), so there is
+      # no dependency install step. Keep it that way.
+
+      - name: Repo validation (schemas, vocab, routing artifacts, cases)
+        run: python3 scripts/validate_repo.py
+
+      - name: Routing-schema unit tests
+        run: python3 scripts/test_routing_schema.py
+
+      - name: Repo-validation contract tests
+        run: python3 scripts/test_repo_validation_contracts.py
+
+      - name: Behavior eval guard tests
+        run: python3 scripts/test_behavior_eval_guards.py
+
+      - name: Behavior evals (strict)
+        run: python3 scripts/score_behavior_eval.py --transcripts evals/transcripts --require-all

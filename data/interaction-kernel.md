@@ -70,6 +70,15 @@ Triggered safety, source, ingestion, private-state, instrument and calculation
 gates override brevity: show them when they affect confidence, boundary,
 readiness or research action.
 
+Machine field names are not user-visible text. Interaction-control fields
+(`critical_interaction_mode`, `followup_prompt_mode`, `followup_answer_continuation`,
+`next_route_if_answered`, `followup_route_binding`, `followup_object_anchor`,
+`followup_decision_impact`, `followup_waiver_reason`) are internal only: render
+them as prose. Routing-card fields that the matrix marks visible keep their
+contract field name so the card stays machine-checkable. See
+[output-surface-matrix.md](output-surface-matrix.md) Machine Fields Are Not
+User-Visible Text.
+
 For formal tasks that retain routing, the canonical machine artifact is a
 `routing.json` object conforming to [../schemas/routing.schema.json](../schemas/routing.schema.json).
 The visible routing card is only a depth-scaled rendering of that object.

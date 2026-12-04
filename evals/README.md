@@ -76,8 +76,10 @@ contains (A or B) **and** C.
 
 `must_not_contain` entries are negation-guarded by default: a forbidden hit
 immediately preceded by a negator (不/别/无需/避免/...) does not count, so the
-forbidden phrase `建议加仓` is **not** tripped by `不建议加仓`. For strict
-matching use an object form:
+forbidden phrase `建议加仓` is **not** tripped by `不建议加仓`. They are also
+quote-guarded: a hit wrapped in quote characters is being *mentioned*, not
+asserted, so an answer that quotes `"我更喜欢 NVDA"` in order to refuse that
+framing does not trip it. For strict matching use an object form:
 
 ```json
 {"text": "配置?\\s*\\d+\\s*%", "regex": true, "guard": false, "note": "concrete size"}
