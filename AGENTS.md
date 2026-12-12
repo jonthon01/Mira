@@ -37,6 +37,8 @@ line that `Mira help` shows the full prompt menu.
 
 ## Research Rules
 
+- Resolve routine, reversible choices within the authorized scope. Continue independent work when a dependency fails and record material assumptions and blockers.
+
 - Start by identifying `research_object`, `market_scope`, `time_boundary`, and
   available sources.
 - Before formal analysis, run `loops/analysis-routing.md`.
@@ -69,6 +71,8 @@ line that `Mira help` shows the full prompt menu.
 - Use research actions only; never present autonomous trade execution.
 
 ## Expected Artifacts
+
+For explicitly scoped follow-ups, update only affected artifacts and their evidence references. Check freshness before reusing prior work. Full research retains the complete package below.
 
 | task | required outputs |
 | --- | --- |
