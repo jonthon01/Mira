@@ -68,6 +68,24 @@ line that `Mira help` shows the full prompt menu.
   user-provided holdings, weights, mandate, and risk budget.
 - Use research actions only; never present autonomous trade execution.
 
+## Market Briefing Reliability
+
+- A readable page, HTTP 200, or a page update date does not establish a quote.
+  Require the exact instrument, market-local trading date, and the requested
+  session field. A regular-close label alone cannot turn an intraday quote into
+  a close. Verify that the evidence was available by the briefing cutoff.
+- Tie each candidate to the retrieved source and the exact record used. For a
+  missing field, try a suitable alternate source without silently substituting
+  a different instrument, session, or date. Different sites may share the same
+  upstream and do not by themselves establish independent confirmation.
+- Distinguish acquisition, validation, report creation, and delivery.
+  A scheduler's completed status or a passing manual replay proves neither a
+  natural scheduled run nor delivery. Candidate data does not authorize release.
+- For acquisition regressions, first reproduce the failure, then replay saved
+  source responses through extraction, fallback, and validation. A
+  behavior-preserving refactor should run both regression and before/after
+  comparison tests; parity does not fix a known correctness defect.
+
 ## Expected Artifacts
 
 | task | required outputs |
