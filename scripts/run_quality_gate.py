@@ -24,6 +24,10 @@ PY_COMPILE_TARGETS = [
     "scripts/migrate_evidence_log_v1_to_v1_1.py",
     "scripts/test_mira_data_futu.py",
     "scripts/test_mira_data_net.py",
+    "scripts/test_mira_update.py",
+    "scripts/test_mira_data_cutoff.py",
+    "scripts/test_mira_data_storage.py",
+    "scripts/test_ci_contract.py",
     "scripts/test_repo_validation_contracts.py",
     "scripts/validate_release.py",
 ]
@@ -77,6 +81,10 @@ def build_checks(args: argparse.Namespace) -> list[tuple[str, list[str], set[int
             ("py_compile", [sys.executable, "-m", "py_compile", *PY_COMPILE_TARGETS], {0}, True),
             ("mira_data_futu_tests", [sys.executable, "scripts/test_mira_data_futu.py"], {0}, True),
             ("mira_data_net_tests", [sys.executable, "scripts/test_mira_data_net.py"], {0}, True),
+            ("mira_update_tests", [sys.executable, "scripts/test_mira_update.py"], {0}, True),
+            ("mira_data_cutoff_tests", [sys.executable, "scripts/test_mira_data_cutoff.py"], {0}, True),
+            ("mira_data_storage_tests", [sys.executable, "scripts/test_mira_data_storage.py"], {0}, True),
+            ("ci_contract_tests", [sys.executable, "scripts/test_ci_contract.py"], {0}, True),
             ("repo_validation_contract_tests", [sys.executable, "scripts/test_repo_validation_contracts.py"], {0}, True),
             ("repo_validation", [sys.executable, "scripts/validate_repo.py"], {0}, True),
         ]

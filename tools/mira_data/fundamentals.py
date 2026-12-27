@@ -15,7 +15,7 @@ from __future__ import annotations
 import datetime as _dt
 from typing import Optional
 
-from . import net
+from . import net, cutoff
 from .adapters import sec_companyfacts as scf
 from .canonical import POSTURES, CanonicalRecord
 
@@ -24,10 +24,10 @@ _ANNUAL = (350, 380)
 
 def compute_deltas(ticker: str, *, as_of: Optional[str] = None,
                    market_scope: str = "US") -> list[CanonicalRecord]:
-    as_of = as_of or _dt.date.today().isoformat()
+    as_of = cutoff.as_of_date(as_of)
     _, facts, _url = scf.load_facts(ticker)
-    rev = scf.metric_observations(facts, "revenue")
-    ni = scf.metric_observations(facts, "net_income")
+    rev = scf.metric_observations(facts, "revenue", as_of=as_of)
+    ni = scf.metric_observations(facts, "net_income", as_of=as_of)
 
     out: list[CanonicalRecord] = []
     out += _yoy_record(ticker, as_of, market_scope, "revenue", rev)

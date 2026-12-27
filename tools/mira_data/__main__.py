@@ -15,6 +15,7 @@ import sys
 from . import config, fundamentals, net, screening, technical
 from .adapters import bls, futu_opend, ibkr_gateway, sec_companyfacts, yahoo_chart
 from .emit import emit_bundle
+from .storage import StoragePolicyError, ensure_private_out_dir
 
 FETCHERS = {
     "company_financials": ("SEC companyfacts", sec_companyfacts.fetch_company_financials,
@@ -116,22 +117,26 @@ def main(argv: list[str] | None = None) -> int:
     futu_sub.add_parser("probe", help="connect to local Futu OpenD and close")
 
     args = parser.parse_args(argv)
-    if args.cmd == "fetch":
-        return _do_fetch(args)
-    if args.cmd == "technical":
-        return _do_technical(args)
-    if args.cmd == "fundamentals":
-        return _do_fundamentals(args)
-    if args.cmd == "screen":
-        return _do_screen(args)
-    if args.cmd == "config":
-        return _do_config(args)
-    if args.cmd == "validate":
-        return _do_validate(args)
-    if args.cmd == "ibkr":
-        return _do_ibkr(args)
-    if args.cmd == "futu":
-        return _do_futu(args)
+    try:
+        if args.cmd == "fetch":
+            return _do_fetch(args)
+        if args.cmd == "technical":
+            return _do_technical(args)
+        if args.cmd == "fundamentals":
+            return _do_fundamentals(args)
+        if args.cmd == "screen":
+            return _do_screen(args)
+        if args.cmd == "config":
+            return _do_config(args)
+        if args.cmd == "validate":
+            return _do_validate(args)
+        if args.cmd == "ibkr":
+            return _do_ibkr(args)
+        if args.cmd == "futu":
+            return _do_futu(args)
+    except StoragePolicyError as exc:
+        print(str(exc),file=sys.stderr)
+        return 2
     parser.error("unknown command")
     return 2
 
@@ -167,6 +172,8 @@ def _do_fundamentals(args) -> int:
 
 
 def _do_screen(args) -> int:
+    if not args.no_emit:
+        ensure_private_out_dir(args.out)
     criteria = {name: getattr(args, name) for name in screening.CRITERIA
                 if getattr(args, name) is not None}
     try:
@@ -227,6 +234,8 @@ def _fmt_metric(v) -> str:
 
 
 def _do_technical(args) -> int:
+    if not args.no_emit:
+        ensure_private_out_dir(args.out)
     try:
         res = technical.compute_technical(
             args.symbol, benchmark=args.benchmark, as_of=args.as_of,
@@ -353,6 +362,8 @@ def _do_config(_args) -> int:
 
 def _do_fetch(args) -> int:
     family = _effective_fetch_family(args.family)
+    if not args.no_emit and (family=="market_price" or family.startswith(("ibkr_","futu_"))):
+        ensure_private_out_dir(args.out)
     label, fetcher, endpoint_tmpl = FETCHERS[family]
     symbol = args.symbol
     if family in {"ibkr_positions", "ibkr_account_summary"} and not symbol:

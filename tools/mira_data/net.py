@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import http.client
 import json
+import math
 import time
 import urllib.error
 import urllib.request
@@ -85,10 +86,35 @@ def get_json(url: str, **kwargs) -> dict:
     """GET ``url`` and parse JSON, raising :class:`FetchError` on bad payloads."""
     raw = get(url, **kwargs)
     try:
-        return json.loads(raw.decode("utf-8"))
+        payload = _strict_json(raw)
+        if not isinstance(payload, dict):
+            raise ValueError("JSON response root is not an object")
+        return payload
     except (ValueError, UnicodeDecodeError) as exc:
         # A JS anti-bot challenge or HTML error page lands here (e.g. Stooq).
         raise FetchError(f"non-JSON response from {url}: {exc}", url=url) from exc
+
+
+def _strict_json(body: bytes):
+    def reject_constant(value):
+        raise ValueError(f"nonfinite JSON constant: {value}")
+
+    def finite_float(value):
+        result=float(value)
+        if not math.isfinite(result):
+            raise ValueError("JSON numeric overflow")
+        return result
+
+    def unique_keys(pairs):
+        result={}
+        for key,value in pairs:
+            if key in result:
+                raise ValueError("duplicate JSON object key")
+            result[key]=value
+        return result
+
+    return json.loads(body.decode("utf-8"),parse_constant=reject_constant,
+                      parse_float=finite_float,object_pairs_hook=unique_keys)
 
 
 def _read_body(resp) -> bytes:
@@ -111,7 +137,7 @@ def _is_complete_json(body: bytes, url: str, content_type: str | None) -> bool:
     if "json" not in (content_type or "").lower() and not url.split("?", 1)[0].endswith(".json"):
         return False
     try:
-        json.loads(body.decode("utf-8"))
+        _strict_json(body)
     except (ValueError, UnicodeDecodeError):
         return False
     return True

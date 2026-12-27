@@ -10,10 +10,12 @@ import datetime as _dt
 import math
 from typing import Optional
 
-from .. import config, net
+from .. import config, net, cutoff
 from ..canonical import POSTURES, CanonicalRecord, FetchResult
 
 OPEND_ENDPOINT = "futu-opend://{host}:{port}"
+_HISTORY_PAGE_SIZE = 1000
+_HISTORY_MAX_PAGES = 10
 
 
 def fetch_market_price(
@@ -23,7 +25,7 @@ def fetch_market_price(
     market_scope: str = "multi",
 ) -> FetchResult:
     """Fetch a point-in-time market snapshot for ``symbol`` from local OpenD."""
-    as_of = as_of or _dt.date.today().isoformat()
+    as_of = cutoff.as_of_date(as_of)
     code = _normalize_code(symbol)
     quote_ctx, endpoint, ft = _quote_context()
     try:
@@ -34,7 +36,9 @@ def fetch_market_price(
         if not row:
             raise net.FetchError(f"futu_source_gap: no snapshot row returned for {code}")
 
-        quote_time = _date_part(_field(row, "update_time")) or as_of
+        quote_time = _date_part(_field(row, "update_time"))
+        if _field(row, "code") != code or not cutoff.on_or_before(quote_time, as_of):
+            raise net.FetchError(f"futu_source_gap: snapshot identity or date not verified for {code}")
         currency = config.get("MIRA_FUTU_CURRENCY") or _default_currency(code)
         records = []
         for metric, field, unit in (
@@ -66,7 +70,7 @@ def fetch_market_price(
                     posture=POSTURES["futu_opend"],
                     url_or_path=endpoint,
                     confidence="medium",
-                    freshness_status="current",
+                    freshness_status="current" if quote_time == as_of else "acceptable_for_period",
                     provenance={
                         "code": code,
                         "name": _field(row, "name"),
@@ -93,26 +97,56 @@ def fetch_historical_bars(
     autype: str | None = None,
 ) -> FetchResult:
     """Fetch daily or intraday K-line bars from local OpenD."""
-    as_of = as_of or _dt.date.today().isoformat()
+    as_of = cutoff.as_of_date(as_of)
     code = _normalize_code(symbol)
     end = end or as_of
     start = start or config.get("MIRA_FUTU_HIST_START")
+    if not cutoff.on_or_before(end, as_of) or (start and not cutoff.on_or_before(start, end)):
+        raise net.FetchError("futu_source_gap: history range outside research cutoff")
     ktype = ktype or config.get("MIRA_FUTU_HIST_KTYPE", "K_DAY") or "K_DAY"
     autype = autype or config.get("MIRA_FUTU_HIST_AUTYPE", "QFQ") or "QFQ"
 
     quote_ctx, endpoint, ft = _quote_context()
     try:
-        ret, data, _page_req_key = quote_ctx.request_history_kline(
-            code,
-            start=start,
-            end=end,
-            ktype=getattr(ft.KLType, ktype),
-            autype=getattr(ft.AuType, autype),
-        )
-        if ret != ft.RET_OK:
-            raise net.FetchError(f"futu_source_gap: request_history_kline failed for {code}: {data}")
-        rows = [_bar_row(row) for row in _iter_rows(data)]
-        rows = [row for row in rows if row["date"]]
+        try:
+            kind, adjustment = getattr(ft.KLType, ktype), getattr(ft.AuType, autype)
+        except AttributeError as exc:
+            raise net.FetchError("futu_source_gap: invalid K-line or adjustment type") from exc
+        # OpenD returns the earliest page, not necessarily the latest bar.
+        # Follow the supplier cursor, bounded; any conflict or incomplete page
+        # means the entire historical request is not verified.
+        cursor = None
+        seen_cursors = set()
+        bars: dict[str,dict] = {}
+        for page in range(1, _HISTORY_MAX_PAGES+1):
+            ret, data, next_cursor = quote_ctx.request_history_kline(
+                code, start=start, end=end, ktype=kind, autype=adjustment,
+                max_count=_HISTORY_PAGE_SIZE, page_req_key=cursor,
+            )
+            if ret != ft.RET_OK:
+                raise net.FetchError(f"futu_source_gap: history page {page} failed for {code}")
+            for raw in _iter_rows(data):
+                row = _bar_row(raw)
+                if (_field(raw,"code") != code or not row["time_key"]
+                        or not cutoff.on_or_before(row["date"],end)
+                        or (start and row["date"] < start)):
+                    raise net.FetchError(f"futu_source_gap: bar identity/date mismatch for {code}")
+                o,h,l,c=(row[k] for k in ("open","high","low","close"))
+                if None in (o,h,l,c) or h < max(o,c,l) or l > min(o,c,h):
+                    raise net.FetchError(f"futu_source_gap: invalid OHLC for {code}")
+                key=row["time_key"]
+                if key in bars and bars[key]!=row:
+                    raise net.FetchError(f"futu_source_gap: conflicting bar for {code}")
+                bars[key]=row
+            if next_cursor is None:
+                break
+            if not isinstance(next_cursor,bytes) or not next_cursor or next_cursor in seen_cursors:
+                raise net.FetchError(f"futu_source_gap: invalid or repeated history cursor for {code}")
+            seen_cursors.add(next_cursor)
+            cursor=next_cursor
+        else:
+            raise net.FetchError(f"futu_source_gap: history page limit reached for {code}")
+        rows=[bars[k] for k in sorted(bars)]
         if not rows:
             raise net.FetchError(f"futu_source_gap: no historical bars for {code}")
 
@@ -133,8 +167,9 @@ def fetch_historical_bars(
                 source_date=last["date"],
                 posture=POSTURES["futu_opend"],
                 url_or_path=endpoint,
-                freshness_status="current",
-                provenance={"code": code, "ktype": ktype, "autype": autype},
+                freshness_status="acceptable_for_period",
+                provenance={"code": code, "ktype": ktype, "autype": autype,
+                            "pages": page, "revision_vintage": "unknown"},
             ),
             CanonicalRecord(
                 family="market_price",
@@ -149,13 +184,14 @@ def fetch_historical_bars(
                 source_date=last["date"],
                 posture=POSTURES["futu_opend"],
                 url_or_path=endpoint,
-                freshness_status="current",
-                provenance={"code": code, "ktype": ktype, "autype": autype},
+                freshness_status="acceptable_for_period",
+                provenance={"code": code, "ktype": ktype, "autype": autype,
+                            "pages": page, "revision_vintage": "unknown"},
             ),
         ]
         series = {
             "name": f"futu_historical_bars-{code.replace('.', '_')}",
-            "columns": ["date", "open", "high", "low", "close", "volume", "turnover"],
+            "columns": ["date", "time_key", "open", "high", "low", "close", "volume", "turnover"],
             "rows": rows,
         }
         return FetchResult(records, series=series)
@@ -172,7 +208,9 @@ def fetch_option_chain(
     end: str | None = None,
 ) -> FetchResult:
     """Fetch static option-chain contracts for an underlying from local OpenD."""
-    as_of = as_of or _dt.date.today().isoformat()
+    as_of = cutoff.as_of_date(as_of)
+    if as_of != _dt.date.today().isoformat():
+        raise net.FetchError("futu_source_gap: current option chain is not a historical vintage")
     code = _normalize_code(symbol)
     quote_ctx, endpoint, ft = _quote_context()
     try:
@@ -185,7 +223,8 @@ def fetch_option_chain(
 
         columns = _columns(data, rows)
         expiries = sorted({_field(row, "strike_time") for row in rows if _field(row, "strike_time")})
-        source_date = expiries[0] if expiries else as_of
+        # Expiry is a contract attribute, not the time the chain was observed.
+        source_date = as_of
         records = [
             CanonicalRecord(
                 family="options_surface",
@@ -204,6 +243,7 @@ def fetch_option_chain(
                 freshness_status="current",
                 provenance={
                     "underlying": code,
+                    "source_date_basis": "retrieval date; publication time unknown",
                     "first_expiry": expiries[0] if expiries else None,
                     "last_expiry": expiries[-1] if expiries else None,
                 },
@@ -226,7 +266,9 @@ def fetch_future_info(
     market_scope: str = "multi",
 ) -> FetchResult:
     """Fetch futures contract metadata for concrete Futu future code(s)."""
-    as_of = as_of or _dt.date.today().isoformat()
+    as_of = cutoff.as_of_date(as_of)
+    if as_of != _dt.date.today().isoformat():
+        raise net.FetchError("futu_source_gap: current futures metadata is not a historical vintage")
     codes = [_normalize_code(code) for code in symbol.split(",") if code.strip()]
     if not codes:
         raise net.FetchError("futu_source_gap: no futures codes supplied")
@@ -241,7 +283,9 @@ def fetch_future_info(
 
         records = []
         for row in rows:
-            code = _field(row, "code") or codes[0]
+            code = _field(row, "code")
+            if code not in codes:
+                raise net.FetchError("futu_source_gap: unexpected futures instrument identity")
             currency = _field(row, "price_currency") or _default_currency(code)
             records.append(
                 CanonicalRecord(
@@ -341,8 +385,16 @@ def _columns(data, rows: list[dict]) -> list[str]:
 
 
 def _bar_row(row) -> dict:
+    raw=_field(row,"time_key") or _field(row,"date")
+    try:
+        timestamp=_dt.datetime.fromisoformat(str(raw))
+        day=timestamp.date().isoformat()
+        time_key=timestamp.isoformat(sep=" ")
+    except (TypeError,ValueError):
+        day=time_key=""
     return {
-        "date": _date_part(_field(row, "time_key")) or _date_part(_field(row, "date")) or "",
+        "date": day,
+        "time_key": time_key,
         "open": _num(_field(row, "open")),
         "high": _num(_field(row, "high")),
         "low": _num(_field(row, "low")),

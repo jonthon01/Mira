@@ -72,6 +72,7 @@ brief note about how it affected the analysis. Label the source as restricted,
 secondary, or low-confidence when appropriate.
 
 Restricted materials should default to `private/` or transient local storage.
+The data-emission entrypoint enforces the checkout's private output boundary for broker and unverified vendor-market sources, including derived results that depend on them. Mixed-source bundles inherit the most restrictive storage and redistribution posture. A private path is not evidence of a data license, and private or derived output must not be automatically published.
 Tracked cases may include only compliant metadata, short effect notes and
 derived claims that the license permits.
 

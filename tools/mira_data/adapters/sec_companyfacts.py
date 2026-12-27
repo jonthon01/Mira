@@ -10,10 +10,12 @@ from __future__ import annotations
 
 import datetime as _dt
 import json
+import tempfile
+from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
-from .. import config, net
+from .. import config, net, cutoff
 from ..canonical import POSTURES, CanonicalRecord, FetchResult
 
 TICKER_MAP_URL = "https://www.sec.gov/files/company_tickers.json"
@@ -96,26 +98,53 @@ def load_ticker_cik_map() -> dict[str, str]:
     raise net.FetchError("SEC ticker-map fetch failed; " + "; ".join(errors))
 
 
-def _read_ticker_cache() -> dict[str, str]:
-    try:
-        modified = _dt.datetime.fromtimestamp(_TICKER_CACHE_PATH.stat().st_mtime)
-        if _dt.datetime.now() - modified > _TICKER_CACHE_MAX_AGE:
-            return {}
-        payload = json.loads(_TICKER_CACHE_PATH.read_text(encoding="utf-8"))
-    except (OSError, ValueError, TypeError):
-        return {}
+def _fingerprint(stat) -> tuple[int, ...]:
+    return (stat.st_dev,stat.st_ino,stat.st_size,stat.st_mtime_ns,stat.st_ctime_ns)
+
+
+@lru_cache(maxsize=1)
+def _cached_ticker_mapping(path: Path, fingerprint: tuple[int,...]) -> dict[str,str]:
+    # fingerprint is part of the cache key. Replacing or modifying the file
+    # invalidates the process cache; only one map remains resident.
+    payload=json.loads(path.read_text(encoding="utf-8"))
     return _normalize_ticker_cik_map(payload)
 
 
-def _write_ticker_cache(payload: dict[str, str]) -> None:
+def _read_ticker_cache() -> dict[str, str]:
     try:
-        _TICKER_CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
-        temporary = _TICKER_CACHE_PATH.with_suffix(".tmp")
-        temporary.write_text(json.dumps(payload, sort_keys=True), encoding="utf-8")
+        stat=_TICKER_CACHE_PATH.stat()
+        modified=_dt.datetime.fromtimestamp(stat.st_mtime)
+        age=_dt.datetime.now()-modified
+        if not _dt.timedelta(0)<=age<=_TICKER_CACHE_MAX_AGE:
+            return {}
+        fingerprint=_fingerprint(stat)
+        mapping=_cached_ticker_mapping(_TICKER_CACHE_PATH,fingerprint)
+        if _fingerprint(_TICKER_CACHE_PATH.stat())!=fingerprint:
+            return {}
+        return dict(mapping)  # callers cannot mutate the shared process cache
+    except (OSError,ValueError,TypeError):
+        return {}
+
+
+def _write_ticker_cache(payload: dict[str, str]) -> None:
+    temporary=None
+    try:
+        _TICKER_CACHE_PATH.parent.mkdir(parents=True,exist_ok=True)
+        # Each writer owns a unique temp file; simultaneous refreshes cannot
+        # overwrite or unlink another writer's partial JSON.
+        with tempfile.NamedTemporaryFile(mode="w",encoding="utf-8",delete=False,
+                dir=_TICKER_CACHE_PATH.parent,prefix=".sec-ticker-",suffix=".tmp") as fh:
+            temporary=Path(fh.name)
+            json.dump(payload,fh,sort_keys=True)
         temporary.replace(_TICKER_CACHE_PATH)
+        _cached_ticker_mapping.cache_clear()
     except OSError:
         # The cache is an optimization; a read-only checkout must still work.
         return
+    finally:
+        if temporary is not None:
+            try: temporary.unlink(missing_ok=True)
+            except OSError: pass
 
 
 def _parse_ticker_cik_map(payload: dict) -> dict[str, str]:
@@ -128,54 +157,59 @@ def _parse_ticker_cik_map(payload: dict) -> dict[str, str]:
             cik_idx = fields.index("cik")
         except ValueError:
             return {}
-        return _normalize_ticker_cik_map(
-            {
-                row[ticker_idx]: row[cik_idx]
-                for row in payload["data"]
-                if len(row) > max(ticker_idx, cik_idx)
-            }
+        return _normalize_ticker_cik_pairs(
+            (row[ticker_idx],row[cik_idx])
+            for row in payload["data"]
+            if isinstance(row,(list,tuple)) and len(row)>max(ticker_idx,cik_idx)
         )
 
-    return _normalize_ticker_cik_map(
-        {
-            row.get("ticker"): row.get("cik_str")
-            for row in payload.values()
-            if isinstance(row, dict)
-        }
+    return _normalize_ticker_cik_pairs(
+        (row.get("ticker"),row.get("cik_str"))
+        for row in payload.values() if isinstance(row,dict)
     )
 
 
-def _normalize_ticker_cik_map(payload: object) -> dict[str, str]:
-    if not isinstance(payload, dict):
-        return {}
-    normalized: dict[str, str] = {}
-    for ticker, cik in payload.items():
-        ticker_text = str(ticker).strip().upper()
-        if not ticker_text:
-            continue
-        try:
-            cik_text = f"{int(cik):010d}"
-        except (TypeError, ValueError):
-            continue
-        normalized[ticker_text] = cik_text
-    return normalized
+def _normalize_ticker_cik_map(payload: object) -> dict[str,str]:
+    return _normalize_ticker_cik_pairs(payload.items()) if isinstance(payload,dict) else {}
 
+
+def _normalize_ticker_cik_pairs(pairs) -> dict[str,str]:
+    normalized={}
+    ambiguous=set()
+    for ticker,cik in pairs:
+        if not isinstance(ticker,str) or not ticker.strip():
+            continue
+        ticker_text=ticker.strip().upper()
+        cik_raw=str(cik)
+        if not cik_raw.isascii() or not cik_raw.isdigit() or len(cik_raw)>10 or int(cik_raw)<=0:
+            continue
+        cik_text=f"{int(cik_raw):010d}"
+        if ticker_text in ambiguous:
+            continue
+        if ticker_text in normalized and normalized[ticker_text]!=cik_text:
+            normalized.pop(ticker_text)
+            ambiguous.add(ticker_text)
+        else:
+            normalized[ticker_text]=cik_text
+    return normalized
 
 def load_facts(ticker: str, cik: Optional[str] = None) -> tuple[str, dict, str]:
     """Fetch raw companyfacts: returns ``(cik10, facts, url)``. Gated on contact."""
     _require_contact()
     cik10 = cik or resolve_cik(ticker)
     url = COMPANYFACTS_URL.format(cik10=cik10)
-    facts = net.get_json(
+    payload = net.get_json(
         url,
         headers=SEC_HEADERS,
         retries=SEC_FACT_RETRIES,
         backoff=SEC_FACT_BACKOFF,
-    ).get("facts", {})
-    return cik10, facts, url
+    )
+    if not isinstance(payload, dict) or not isinstance(payload.get("facts"), dict):
+        raise net.FetchError("source_gap: malformed SEC companyfacts payload", url=url)
+    return cik10, payload["facts"], url
 
 
-def metric_observations(facts: dict, metric: str) -> list[dict]:
+def metric_observations(facts: dict, metric: str, *, as_of: str | None = None) -> list[dict]:
     """All observations for a curated metric, sorted by period end then filed.
 
     Each obs carries ``_unit``, ``_span`` (days, or None for instant) and ``_tag``.
@@ -185,7 +219,7 @@ def metric_observations(facts: dict, metric: str) -> list[dict]:
     if spec is None:
         return []
     _, taxonomy, _kind, candidates = spec
-    block = _first_present(facts.get(taxonomy, {}), candidates)
+    block = _first_present(facts.get(taxonomy, {}), candidates, as_of=cutoff.as_of_date(as_of))
     if block is None:
         return []
     obs = []
@@ -206,13 +240,13 @@ def fetch_company_financials(
     cik: Optional[str] = None,
 ) -> FetchResult:
     """Fetch a curated financial snapshot as canonical reported metrics."""
-    as_of = as_of or _dt.date.today().isoformat()
+    as_of = cutoff.as_of_date(as_of)
     cik10, facts, url = load_facts(ticker, cik)
     posture = POSTURES["sec_companyfacts"]
 
     records: list[CanonicalRecord] = []
     for metric, taxonomy, kind, candidates in CURATED_TAGS:
-        tagblock = _first_present(facts.get(taxonomy, {}), candidates)
+        tagblock = _first_present(facts.get(taxonomy, {}), candidates, as_of=as_of)
         if tagblock is None:
             continue
         unit, obs = _select_observation(tagblock, kind)
@@ -250,7 +284,7 @@ def fetch_company_financials(
     return FetchResult(records)
 
 
-def _first_present(taxonomy_block: dict, candidates: list[str]) -> Optional[dict]:
+def _first_present(taxonomy_block: dict, candidates: list[str], *, as_of: str) -> Optional[dict]:
     """Pick the candidate tag with the most recent observation end.
 
     Issuers drift between tags over time (e.g. NVDA stopped filing
@@ -262,13 +296,20 @@ def _first_present(taxonomy_block: dict, candidates: list[str]) -> Optional[dict
     best_end = ""
     for tag in candidates:
         block = taxonomy_block.get(tag)
-        if not (block and block.get("units")):
+        if not isinstance(block, dict) or not isinstance(block.get("units"), dict):
             continue
-        last_end = max((row.get("end", "") for rows in block["units"].values()
-                        for row in rows), default="")
+        # Filter before choosing a live tag: later filings or a future tag
+        # must not contribute to a historical point-in-time snapshot.
+        units = {
+            unit: [row for row in rows if isinstance(row, dict)
+                   and "val" in row
+                   and cutoff.on_or_before(row.get("filed"), as_of)
+                   and cutoff.on_or_before(row.get("end"), as_of)]
+            for unit, rows in block["units"].items() if isinstance(rows, list)
+        }
+        last_end = max((row["end"] for rows in units.values() for row in rows), default="")
         if last_end > best_end:
-            best = dict(block)
-            best["_tag"] = tag
+            best = {**block, "units": units, "_tag": tag}
             best_end = last_end
     return best
 

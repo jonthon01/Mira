@@ -37,6 +37,8 @@ line that `Mira help` shows the full prompt menu.
 
 ## Research Rules
 
+- Resolve routine, reversible choices within the authorized scope. Continue independent work when a dependency fails and record material assumptions and blockers.
+
 - Start by identifying `research_object`, `market_scope`, `time_boundary`, and
   available sources.
 - Before formal analysis, run `loops/analysis-routing.md`.
@@ -55,7 +57,7 @@ line that `Mira help` shows the full prompt menu.
   overlay routing only when it materially improves the evidence path.
 - Use the quant dependency gate when conclusions rely on derived numbers,
   valuation math, peer ranking, or time-series comparisons.
-- Keep facts, inferences, and judgments separate.
+- Keep facts, inferences, and judgments separate. A date-bounded research result must exclude facts filed and bars dated after its cutoff; unknown publication times or historical revision vintages cannot establish point-in-time backtest validity.
 - Tie every durable conclusion to an evidence log or explicit source note.
 - Keep user-specific views, watchlists, preferences, holdings, weights, and
   portfolio constraints in gitignored `private/` state by default. Tracked Mira
@@ -69,6 +71,8 @@ line that `Mira help` shows the full prompt menu.
 - Use research actions only; never present autonomous trade execution.
 
 ## Expected Artifacts
+
+For explicitly scoped follow-ups, update only affected artifacts and their evidence references. Check freshness before reusing prior work. Full research retains the complete package below. If new evidence materially changes the core thesis, valuation basis, risk judgment, or invalidates material evidence, rerun the relevant full research and verification workflow. Incremental updates never weaken the evidence or risk gates.
 
 | task | required outputs |
 | --- | --- |

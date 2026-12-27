@@ -19,9 +19,10 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 from . import indicators as ind
-from . import config
+from . import config, cutoff, net
 from .adapters import futu_opend, yahoo_chart
 from .canonical import POSTURES, CanonicalRecord
+from .storage import ensure_private_output_files
 
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 _TEMPLATE = os.path.join(_REPO_ROOT, "templates", "technical-analysis-check.csv")
@@ -42,6 +43,7 @@ def template_columns() -> list:
 
 def emit_check_row(out_dir: str, row: dict) -> str:
     """Append a row to ``<out_dir>/technical-analysis-check.csv`` (template schema)."""
+    ensure_private_output_files(out_dir,["technical-analysis-check.csv"])
     os.makedirs(out_dir, exist_ok=True)
     path = os.path.join(out_dir, "technical-analysis-check.csv")
     cols = template_columns()
@@ -56,16 +58,18 @@ def emit_check_row(out_dir: str, row: dict) -> str:
 
 def compute_technical(ticker: str, *, benchmark: str = "SPY", as_of: Optional[str] = None,
                       market_scope: str = "US", lookback_days: int = 252) -> TechnicalResult:
-    as_of = as_of or _dt.date.today().isoformat()
-    tkr = _fetch_technical_price(ticker)
-    rows = tkr.series["rows"]
+    as_of = cutoff.as_of_date(as_of)
+    tkr = _fetch_technical_price(ticker, as_of=as_of)
+    rows = _cutoff_rows(tkr, as_of)
+    if not rows:
+        raise net.FetchError(f"technical_source_gap: no cutoff-eligible bars for {ticker}")
     closes = [r["close"] for r in rows]
     highs = [r["high"] for r in rows]
     lows = [r["low"] for r in rows]
     vols = [r["volume"] for r in rows]
     adj = [_adjclose(r) for r in rows]
 
-    bench_ret = _benchmark_returns(benchmark)
+    bench_ret = _benchmark_returns(benchmark, as_of=as_of)
 
     close = closes[-1]
     ma20, ma50, ma100, ma200 = (ind.sma(closes, n) for n in (20, 50, 100, 200))
@@ -123,7 +127,8 @@ def compute_technical(ticker: str, *, benchmark: str = "SPY", as_of: Optional[st
         "normalized_atr_14": _r(natr), "positioning_risk": "source_gap",
         "technical_context_score": score,
         "evidence_limitations": "Daily delayed L5 market data; indicators are reproducible heuristics; "
-                                "options/short-interest/intraday=source_gap unless separately fetched; levels are swing/MA references, not fitted.",
+                                "options/short-interest/intraday=source_gap unless separately fetched; levels are swing/MA references, not fitted; "
+                                "historical source revision vintage is unverified.",
         "upstream_sources": f"{tkr.records[0].posture.source_id}:{ticker.upper()};{_benchmark_source_id(benchmark)}:{benchmark.upper()}",
         "stale_after": _stale_after(as_of),
         "must_refresh_if": "close below invalidation_level, next earnings/material event, or 20 trading days",
@@ -308,19 +313,26 @@ def _derived_records(ticker, benchmark, as_of, market_scope, ret, rel, rv20, mdd
 
 # --- helpers ---------------------------------------------------------------
 
-def _benchmark_returns(benchmark: str) -> dict:
+def _benchmark_returns(benchmark: str, *, as_of: str) -> dict:
     try:
-        b = _fetch_technical_price(benchmark)
-    except Exception:
+        b = _fetch_technical_price(benchmark, as_of=as_of)
+        adj = [_adjclose(r) for r in _cutoff_rows(b, as_of)]
+    except net.FetchError:
         return {k: None for k in ind.TD}
-    adj = [_adjclose(r) for r in b.series["rows"]]
     return {k: ind.pct_return(adj, td) for k, td in ind.TD.items()}
 
 
-def _fetch_technical_price(symbol: str):
+def _cutoff_rows(result, as_of: str) -> list[dict]:
+    return sorted((r for r in (result.series or {}).get("rows", [])
+                   if cutoff.on_or_before(r.get("date"), as_of)),
+                  key=lambda r: r["date"])
+
+
+def _fetch_technical_price(symbol: str, *, as_of: str):
     if _default_market_provider() == "futu_opend":
-        return futu_opend.fetch_historical_bars(symbol)
-    return yahoo_chart.fetch_market_price(symbol, range_="2y")
+        start=(_dt.date.fromisoformat(as_of)-_dt.timedelta(days=735)).isoformat()
+        return futu_opend.fetch_historical_bars(symbol, as_of=as_of, start=start, end=as_of, ktype="K_DAY")
+    return yahoo_chart.fetch_market_price(symbol, range_="2y", as_of=as_of)
 
 
 def _default_market_provider() -> str:

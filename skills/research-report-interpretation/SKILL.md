@@ -203,7 +203,7 @@ Optional supporting artifacts:
 - thesis-system updates when impact is material
 - methodology card when the main value is a reusable method
 
-`quick_map` can output only a routing card, source posture, report thesis, key claim table, Mira impact and refresh triggers. `standard` should produce the package. `deep_dive` should add cross-checks, valuation decomposition and thesis-system updates where relevant.
+`quick_map` can output only a routing card, source posture, report thesis, key claim table, Mira impact and refresh triggers. `standard` should produce the package for a new research object. For scoped incremental updates, refresh affected artifacts and evidence references, subject to the material-change gate in AGENTS.md. `deep_dive` should add cross-checks, valuation decomposition and thesis-system updates where relevant.
 
 ## Required Sections In `report-readout.md`
 

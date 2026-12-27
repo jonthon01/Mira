@@ -74,6 +74,42 @@ upstream, without applying changes. The validator checks for open-source
 governance files, basic case metadata, evidence logs, and refresh/disclaimer
 coverage.
 
+Before opening a pull request, run the full gate — the same commands CI runs:
+
+```sh
+just check
+```
+
+That is `validate_repo.py`, `test_routing_schema.py`,
+`test_repo_validation_contracts.py`, `test_behavior_eval_guards.py` and the
+strict behavior eval. Without `just`, run the five scripts directly; they are
+stdlib-only. CI (`.github/workflows/checks.yml`) runs the same five on every pull request and on
+pushes to `main`, so a red PR means one of them fails locally too.
+
+If the strict behavior eval fails, read [evals/BASELINE.md](evals/BASELINE.md)
+before touching an assertion. A failure is either a real behavior divergence
+(fix the contract) or eval brittleness (fix the harness); relaxing an assertion
+so a transcript passes is neither.
+
+### Past-due `stale_after`
+
+The validator treats two kinds of `stale_after` differently, because they mean
+different things:
+
+- **Archived snapshots** (`cases/`, `reports/`) are dated by construction.
+  Going past `stale_after` is their end state, not a defect — the stop rule in
+  [OPERATING_CONTRACT.md](OPERATING_CONTRACT.md) fires on "past `stale_after`
+  *and the user wants live use*", and each package carries its own
+  `refresh_policy` for exactly that. These roll up into one counted warning.
+  Use `python3 scripts/validate_repo.py --list-archived-stale` to see them
+  individually. Do not "fix" them by moving the date forward; a case is a
+  record of what was known on a date.
+- **Live state** (`memory/research/`, `memory/methodologies/`, anything else)
+  warns per line, and each warning is a real to-do: refresh the research, or
+  mark the object `stale` / `needs_refresh` so the board tells the truth.
+  Moving the date without redoing the work is the one response that is always
+  wrong.
+
 ## Pull Request Checklist
 
 - [ ] The change is scoped to one clear workflow, skill, template, or case.
@@ -84,4 +120,5 @@ coverage.
       included.
 - [ ] Remote update status was checked; any update was applied only after user
       confirmation.
-- [ ] `python3 scripts/validate_repo.py` passes.
+- [ ] `just check` passes (validation, schema tests, validator contract tests,
+      behavior eval guard tests, strict behavior eval).
