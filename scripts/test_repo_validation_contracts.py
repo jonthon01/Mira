@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import csv
 import json
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -231,6 +232,52 @@ def test_generated_manifest_classifies_earnings_and_calculation_artifacts(tmp: P
     print("ok generated manifest classifies earnings and calculation artifacts")
 
 
+def test_standalone_instruction_pack_contract() -> None:
+    """Verify only the pasteable pack, not the full repository or starter text."""
+    doc = (ROOT / "docs/chatgpt-conversation-instructions.md").read_text(encoding="utf-8")
+    section = doc.split("## Copyable Mira Instruction Pack", 1)
+    if len(section) != 2:
+        raise SystemExit("FAIL: standalone instruction pack heading missing")
+    match = re.match(r"\s*```text\n(.*?)\n```", section[1], re.DOTALL)
+    if match is None:
+        raise SystemExit("FAIL: standalone fenced instruction pack missing")
+    pack = " ".join(match.group(1).lower().split())
+    contracts = {
+        "portfolio inputs": ("position_review or portfolio_review only when",
+                             "holdings, weights, mandate, liquidity constraints, risk constraints and risk budget"),
+        "risk ceilings": ("total exposure <= 70% nav", "single-trade max loss <= 1.5% nav",
+                          "max drawdown circuit breaker = 12%", "unverified information is not actionable"),
+        "private data": ("explicit authorization", "account identifiers", "holdings", "balances",
+                         "margin", "raw exports", "keep", "private", "no broker order creation"),
+        "actionability lens": ("marginal buyer or seller", "remaining payoff source",
+                               "repricing trigger", "already priced in", "why that participant has not fully acted",
+                               "downgrade to research_only, watch_only or needs_refresh"),
+        "follow-up continuation": ("recorded next route", "instead of restarting",
+                                   "blocking clarification", "materially change"),
+        "judgment calibration": ("judgments with confidence and a reversal condition",),
+        "source rights": ("authorized access and retention", "manual-only",
+                          "do not automate", "do not persist restricted"),
+        "market boundary": ("target market's timezone", "quote/publish time", "prior-close basis",
+                            "after the cutoff", "source gap"),
+        "refresh safety": ("refresh only affected evidence/artifacts", "materially changes",
+                           "do not lower evidence or risk gates", "stale_after", "must_refresh_if"),
+        "no false monitoring": ("do not claim background monitoring", "explicitly authorized automation",
+                                "research escalation"),
+    }
+    missing = {name: [term for term in terms if term not in pack]
+               for name, terms in contracts.items()}
+    missing = {name: terms for name, terms in missing.items() if terms}
+    # Check the privacy terms all bind to the actual privacy instruction rather than
+    # incidental mentions of holdings/margin in portfolio and instrument sections.
+    if not re.search(r"keep account identifiers, holdings, balances, margin and raw exports private", pack):
+        missing.setdefault("private data", []).append("explicit protected-data list")
+    if missing:
+        for name, terms in missing.items():
+            print(f"FAIL: standalone pack {name}: missing {', '.join(terms)}")
+        raise SystemExit(1)
+    print(f"ok standalone instruction pack: {len(contracts)} contract groups")
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory(prefix="mira-repo-contracts-") as tmp_dir:
         tmp = Path(tmp_dir)
@@ -243,6 +290,7 @@ def main() -> int:
         test_case_with_evidence_log_requires_manifest(Path(tmp_dir))
     with tempfile.TemporaryDirectory(prefix="mira-repo-contracts-") as tmp_dir:
         test_generated_manifest_classifies_earnings_and_calculation_artifacts(Path(tmp_dir))
+    test_standalone_instruction_pack_contract()
     print("repo_validation_contract_tests: pass")
     return 0
 
