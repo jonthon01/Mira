@@ -21,7 +21,7 @@ Each public case should include:
 
 - Public company filings, issuer pages, exchange pages, regulator releases, and
   official datasets.
-- Public market-data pages, with the provider and as-of date recorded.
+- Public market-data pages only where acquisition and retention rights permit the proposed use, with the provider and as-of date recorded. R12 restrictions in [data/live-data-source-policy.md](data/live-data-source-policy.md) supersede historical fallback lists; accessibility and private storage paths are not permission.
 - Short summaries of public articles, research notes, and commentary, with
   source metadata and links.
 - Derived calculations when inputs, formulas, and assumptions are visible.

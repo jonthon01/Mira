@@ -1,9 +1,9 @@
 """Yahoo Finance v8 chart adapter -> canonical ``market_price``.
 
-Keyless. This is a reproducible **L5 market_pricing** substrate, NOT a
-fundamentals fact source (arch doc §7). The full OHLCV history is returned as a
-bulk ``series`` (written as a side CSV); only a few snapshot claims (last close,
-52-week range, last volume) become evidence-log rows.
+Historical normalization only without verified acquisition entitlement. The
+R12 source gate blocks automated acquisition before transport. This is NOT a
+fundamentals fact source (arch doc §7). Pure normalization returns an in-memory
+OHLCV series and derived snapshot claims; R12 does not permit new persistence.
 """
 
 from __future__ import annotations
@@ -43,7 +43,20 @@ def fetch_market_price(
     else:
         query = f"?interval={interval}&range={range_}"
     url = CHART_URL.format(symbol=symbol) + query
-    payload = net.get_json(url)
+    # Defense in depth: do not let a fixture replacing get_json silently turn
+    # this route back into an authorized market-pricing source.
+    net.require_automated_source(url)
+    return normalize_chart_payload(net.get_json(url), symbol, as_of=as_of,
+                                   market_scope=market_scope, range_=range_,
+                                   interval=interval, url=url)
+
+
+def normalize_chart_payload(payload: dict, symbol: str, *, as_of: str,
+                            market_scope: str = "US", range_: str = "1y",
+                            interval: str = "1d", url: str = "mock://historical-fixture") -> FetchResult:
+    # Pure historical payload normalization; no acquisition or storage grant.
+    as_of = cutoff.as_of_date(as_of)
+    historical = as_of < _dt.date.today().isoformat()
     if not isinstance(payload, dict) or not isinstance(payload.get("chart"), dict):
         raise net.FetchError(f"technical_source_gap: malformed chart for {symbol}", url=url)
     chart = payload["chart"]

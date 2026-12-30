@@ -62,7 +62,7 @@ SOURCE_POLICY = {
     ),
     "yahoo_chart_api_v8": dict(
         provider="Yahoo Finance", speaker="market",
-        license_scope="public_market_data_personal_use_unverified", storage_scope="private",
+        license_scope="automated_acquisition_entitlement_unknown_R12", storage_scope="transient_only",
         redistribution_allowed="unknown", readiness_impact="supports_working_view",
         freshness_status="acceptable_for_period", confidence="medium",
     ),

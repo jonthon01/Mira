@@ -332,7 +332,7 @@ def _fetch_technical_price(symbol: str, *, as_of: str):
     if _default_market_provider() == "futu_opend":
         start=(_dt.date.fromisoformat(as_of)-_dt.timedelta(days=735)).isoformat()
         return futu_opend.fetch_historical_bars(symbol, as_of=as_of, start=start, end=as_of, ktype="K_DAY")
-    return yahoo_chart.fetch_market_price(symbol, range_="2y", as_of=as_of)
+    raise net.FetchError("technical_source_gap: R12 requires an authorized price source; Yahoo fallback disabled")
 
 
 def _default_market_provider() -> str:

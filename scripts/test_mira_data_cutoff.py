@@ -68,8 +68,7 @@ class CutoffContract(unittest.TestCase):
         self.assertFalse(screening._fresh({"end":"2026-04-02"},CUTOFF))
 
     def test_yahoo_cutoff_uses_bars_not_current_metadata(self):
-        with mock.patch.object(yahoo_chart.net,"get_json",return_value=yahoo_payload()):
-            r=yahoo_chart.fetch_market_price("TEST",as_of=CUTOFF,range_="1y")
+        r=yahoo_chart.normalize_chart_payload(yahoo_payload(),"TEST",as_of=CUTOFF,range_="1y")
         self.assertEqual([v["date"] for v in r.series["rows"]],["2026-03-30","2026-03-31"])
         metrics={v.metric:v for v in r.records}
         self.assertEqual(metrics["last_close"].value,12)
@@ -78,13 +77,14 @@ class CutoffContract(unittest.TestCase):
         self.assertTrue(all(v.source_date<=CUTOFF for v in r.records))
 
     def test_technical_forward_cutoff_and_no_future_bars(self):
-        with mock.patch.object(yahoo_chart.net,"get_json",return_value=yahoo_payload()):
+        fixture=yahoo_chart.normalize_chart_payload(yahoo_payload(),"TEST",as_of=CUTOFF)
+        with mock.patch.object(technical,"_fetch_technical_price",return_value=fixture):
             r=technical.compute_technical("TEST",as_of=CUTOFF)
         self.assertEqual(r.summary["close_price"],12)
 
     def test_screening_last_close_uses_cutoff(self):
-        with mock.patch.object(yahoo_chart.net,"get_json",return_value=yahoo_payload()):
-            price, date=screening._last_close("TEST",as_of=CUTOFF)
+        fixture=yahoo_chart.normalize_chart_payload(yahoo_payload(),"TEST",as_of=CUTOFF)
+        price, date=screening._select_last_close(fixture)
         self.assertEqual((price,date),(12,"2026-03-31"))
 
     def test_technical_missing_ticker_is_gap_and_missing_benchmark_is_unknown(self):

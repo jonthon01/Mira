@@ -61,8 +61,8 @@ POSTURES: dict[str, Posture] = {
         authority_level="L5",
         claim_type="market_pricing",
         evidence_category="market_pricing",
-        access_method="public_api",
-        acquisition_mode="free",
+        access_method="manual_attach",
+        acquisition_mode="manual",
         latency_class="delayed",
     ),
     "bls": Posture(

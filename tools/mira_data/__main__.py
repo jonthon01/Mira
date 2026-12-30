@@ -20,7 +20,7 @@ from .storage import StoragePolicyError, ensure_private_out_dir
 FETCHERS = {
     "company_financials": ("SEC companyfacts", sec_companyfacts.fetch_company_financials,
                            sec_companyfacts.COMPANYFACTS_URL),
-    "market_price": ("Yahoo v8 chart", yahoo_chart.fetch_market_price,
+    "market_price": ("R12 price source blocked unless authorized provider selected", yahoo_chart.fetch_market_price,
                      yahoo_chart.CHART_URL),
     "macro_series": ("BLS public data", bls.fetch_macro_series, bls.SERIES_URL),
     "ibkr_market_price": ("IBKR local Gateway", ibkr_gateway.fetch_market_price,

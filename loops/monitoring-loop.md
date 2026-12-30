@@ -24,7 +24,7 @@
 - `technical-monitor`
   关注趋势、关键位、量价、相对强弱
 - `market-data-monitor`
-  按需读取 Yahoo Finance、StockAnalysis、MacroTrends、Stooq 等市场数据页面，更新价格、估值、量价和技术面快照
+  按需读取明确获授权的交易所/指数/行情接口，更新价格、估值、量价和技术面快照；R12 已停用 Yahoo、Google Finance、StockAnalysis、MacroTrends、Finviz、Stooq 自动获取，无授权替代则 source_gap。
 - `sellside-research-monitor`
   扫描研报来源，筛选值得进一步获取的研报，并生成购买建议或已读摘要
 - `official-and-industry-monitor`

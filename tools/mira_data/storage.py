@@ -9,8 +9,13 @@ class StoragePolicyError(FetchError):
 
 def ensure_private_out_dir(out_dir: str) -> None:
     try:
-        private_root=(REPO_ROOT/"private").resolve()
+        repo_root=REPO_ROOT.resolve()
+        private_root=repo_root/"private"
+        if private_root.is_symlink() or private_root.resolve() != private_root:
+            raise StoragePolicyError("storage_scope_blocked: private root must not be linked")
         target=Path(out_dir).resolve()
+    except StoragePolicyError:
+        raise
     except (OSError,RuntimeError) as exc:
         raise StoragePolicyError("storage_scope_blocked: invalid private path") from exc
     if not target.is_relative_to(private_root):

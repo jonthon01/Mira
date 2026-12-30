@@ -41,7 +41,10 @@ test-eval-guards:
     python3 scripts/test_behavior_eval_guards.py
 
 # Everything CI gates on. Keep in sync with .github/workflows/checks.yml.
-check: validate test test-validator test-eval-guards eval-strict
+quality-gate:
+    python3 scripts/run_quality_gate.py
+
+check: quality-gate test test-eval-guards eval-strict
 
 # Print the routing controlled vocabulary as seen by the machine (schemas/vocab.json).
 vocab:
@@ -54,7 +57,7 @@ data-config:
     PYTHONPATH=tools python3 -m mira_data config
 
 # Fetch a canonical family and emit the artifact bundle, e.g. `just data-fetch market_price AAPL`.
-# Families: company_financials (SEC), market_price (Yahoo v8), macro_series (BLS).
+# Families: company_financials (SEC), market_price (configured authorized provider; R12 gap by default), macro_series (BLS).
 data-fetch FAMILY SYMBOL OUT="private/data-smoke":
     PYTHONPATH=tools python3 -m mira_data fetch {{FAMILY}} {{SYMBOL}} --out {{OUT}}
 
@@ -71,6 +74,6 @@ data-fundamentals SYMBOL OUT="private/data-smoke":
     PYTHONPATH=tools python3 -m mira_data fundamentals {{SYMBOL}} --out {{OUT}}
 
 # Screen an explicit candidate list on fundamental criteria (bounded triage, max 30 tickers),
-# e.g. `just data-screen "AAPL,MSFT,GOOGL" "--min-fcf-yield 0.03 --max-debt-to-equity 1.5"`.
+# e.g. `just data-screen "AAPL,MSFT,GOOGL" "--max-debt-to-equity 1.5 (price criteria source_gap until authorized source wired)"`.
 data-screen TICKERS CRITERIA OUT="private/data-smoke":
     PYTHONPATH=tools python3 -m mira_data screen {{TICKERS}} {{CRITERIA}} --out {{OUT}}

@@ -40,7 +40,7 @@ class StorageContract(unittest.TestCase):
 
     def test_derivation_inherits_restricted_upstream(self):
         public=self.root/"public"
-        r=record("sec_companyfacts","mixed",True,"sec_companyfacts_api:SYNTH;yahoo_chart_api_v8:SYNTH")
+        r=record("sec_companyfacts","mixed",True,"sec_companyfacts_api:SYNTH;futu_opend_local:SYNTH")
         with self.assertRaises(net.FetchError):
             self.write([r],public)
         self.assertFalse(public.exists())
@@ -48,8 +48,8 @@ class StorageContract(unittest.TestCase):
         self.write([r],out)
         m=json.loads((out/"dataset-manifest.json").read_text())
         self.assertEqual(m["storage_scope"],"private")
-        self.assertEqual(m["redistribution_allowed"],"unknown")
-        self.assertEqual(set(m["upstream_source_ids"]),{"sec_companyfacts_api","yahoo_chart_api_v8"})
+        self.assertEqual(m["redistribution_allowed"],"no")
+        self.assertEqual(set(m["upstream_source_ids"]),{"sec_companyfacts_api","futu_opend_local"})
         self.assertFalse(any(x.level=="ERROR" for x in validate_bundle(str(out))))
 
     def test_per_record_policy_correct_speaker(self):
@@ -72,7 +72,7 @@ class StorageContract(unittest.TestCase):
         dest=self.root/"elsewhere";dest.mkdir()
         (self.root/"private"/"escape").symlink_to(dest,target_is_directory=True)
         with self.assertRaises(net.FetchError):
-            self.write([record("yahoo_chart","raw")],self.root/"private"/"escape")
+            self.write([record("ibkr_gateway","raw")],self.root/"private"/"escape")
         self.assertEqual(list(dest.iterdir()),[])
 
     def test_private_file_symlink_cannot_escape(self):

@@ -23,7 +23,7 @@ MIRA_CONTACT_EMAIL=you@your-domain.com
 # Or set the full User-Agent string directly (overrides the two fields above).
 # MIRA_HTTP_UA=Your Name you@your-domain.com
 
-# --- Optional API keys (only for keyed sources; not needed for SEC/BLS/Yahoo) -
+# --- Optional API keys (only for keyed sources; not needed for SEC/BLS) -
 # FRED_API_KEY=
 # BEA_API_KEY=
 
@@ -70,7 +70,10 @@ MIRA_CONTACT_EMAIL=you@your-domain.com
 # --- Local live market-data preference ------------------------------------
 # Set this only on machines where the local broker/provider connector is
 # authorized and reachable. When set to futu_opend, `fetch market_price` and
-# technical OHLCV routines prefer Futu OpenD over public delayed aggregators.
+# technical OHLCV routines use Futu OpenD within verified entitlements.
+# R12: no default Yahoo/other restricted aggregator fallback. If Futu is not
+# authorized, available and compatible with the request, price is source_gap.
+# Local private output is not evidence of retention rights.
 # MIRA_MARKET_DATA_DEFAULT_SOURCE=futu_opend
 # MIRA_LIVE_MARKET_DATA_SOURCE=futu_opend_local
 # MIRA_BROKER_DATA_PRIORITY=futu_opend_local,ibkr_gateway_local

@@ -49,15 +49,28 @@ If a local authorized broker/provider connector is configured as
 market-pricing source for quote-bearing questions in markets covered by its
 local entitlements. Record the connector `source_id`, quote time, permission
 boundary and whether a public cross-check was skipped or performed. Public
-aggregators remain fallback/cross-check sources, not the local default.
+aggregators may be fallback/cross-check sources only when acquisition rights are verified. The R12 gate below overrides older generic fallback lists.
 
-Prefer the narrowest available source stack for the object:
+### R12 acquisition boundary
+
+Source credibility is not an acquisition or retention grant. Automated Yahoo Finance,
+Google Finance (including regional domains and redirects), StockAnalysis,
+MacroTrends, Finviz and Stooq acquisition is blocked. Do not use an indirect
+browser, redirect, scraper, cache or alternate endpoint to bypass this rule.
+Historical provenance stays unchanged; lawful user-provided material may be
+considered only within its actual permissions. Do not create new commercial
+market-data persistence on the basis of a successful request or local
+`private/` path. A verified authorized broker/provider may be used within its
+market, delay, scope and storage rights; otherwise degrade to source_gap.
+No new licensing, independent reference, or A-grade status is implied.
+
+Prefer the narrowest available authorized source stack for the object:
 
 | object | preferred live sources | fallback sources | minimum cross-check |
 | --- | --- | --- | --- |
-| US major index / ETF | exchange or official index page; Google Finance; Yahoo Finance; Stooq; broker/provider connector if authorized | professional media live blog with timestamp | two independent market-data sources, or one source plus a timestamped high-quality live article |
-| single US equity | exchange/issuer trading page where available; Google Finance; Yahoo Finance quote; Nasdaq/NYSE page; authorized provider | professional media live article | quote source plus news/source explaining the event if the question asks "why" |
-| non-US equity | local exchange/official quote page first; local disclosure/IR for events | Yahoo/Stooq/Google as delayed cross-check | local market source where practical; otherwise label as delayed/aggregated |
+| US major index / ETF | exchange or official index page where permitted; broker/provider connector if authorized | professional media live blog with timestamp | two independent market-data sources, or one source plus a timestamped high-quality live article |
+| single US equity | exchange/issuer trading page where permitted; Nasdaq/NYSE page where permitted; authorized provider | professional media live article | quote source plus news/source explaining the event if the question asks "why" |
+| non-US equity | local exchange/official quote page first; local disclosure/IR for events | independent authorized delayed provider where available; otherwise source_gap | local market source where practical; otherwise label as delayed/aggregated |
 | rates / macro release | official release page or Treasury/FRED/Fed/BLS/BEA where applicable | professional media live coverage | official source for the released number; market source for reaction |
 | crypto / FX / commodities | exchange/venue or reputable market-data provider | professional media live coverage | two venues/providers if the move is material |
 

@@ -43,7 +43,7 @@ def test_incomplete_read_retries() -> None:
         FakeResponse(b'{"ok": true}'),
     ]
     with (
-        mock.patch.object(net.urllib.request, "urlopen", side_effect=responses) as urlopen,
+        mock.patch.object(net, "_open_url", side_effect=responses) as urlopen,
         mock.patch.object(net, "_sleep"),
     ):
         result = net.get_json("https://example.test/data", retries=1)
@@ -59,7 +59,7 @@ def test_incomplete_read_exhaustion_is_fetch_error() -> None:
         FakeResponse(http.client.IncompleteRead(b"partial", 4)),
     ]
     with (
-        mock.patch.object(net.urllib.request, "urlopen", side_effect=responses),
+        mock.patch.object(net, "_open_url", side_effect=responses),
         mock.patch.object(net, "_sleep"),
     ):
         try:
@@ -78,7 +78,7 @@ def test_complete_json_with_missing_chunk_terminator_is_accepted() -> None:
         http.client.IncompleteRead(b'{"complete": true}'),
         headers={"Content-Type": "application/json"},
     )
-    with mock.patch.object(net.urllib.request, "urlopen", return_value=response) as urlopen:
+    with mock.patch.object(net, "_open_url", return_value=response) as urlopen:
         result = net.get_json("https://example.test/data.json")
 
     assert result == {"complete": True}
@@ -92,7 +92,7 @@ def test_body_decode_errors_retry_as_fetch_errors() -> None:
         FakeResponse(b'{"ok": true}'),
     ]
     with (
-        mock.patch.object(net.urllib.request, "urlopen", side_effect=responses) as urlopen,
+        mock.patch.object(net, "_open_url", side_effect=responses) as urlopen,
         mock.patch.object(net, "_sleep"),
     ):
         result = net.get_json("https://example.test/data", retries=1)

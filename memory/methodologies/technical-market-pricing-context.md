@@ -132,9 +132,9 @@ delayed L5 daily) replaces the prior hand-computed checklist. Live trial run:
 | CRWV | range_constructive | mixed | +28.3% | 68 | 99.98 / 132.15 (close 102.37 — thin cushion) |
 | AAPL | range_constructive | mixed | +6.9% | 72 | 265.57 / 317.40 |
 
-Assessment against the falsification conditions:
+Assessment against the falsification conditions (historical experiment only; R12 supersedes the old Yahoo acquisition path and does not grant new collection or storage):
 
-- **Reproducible from public data — PASS.** Every derived number emits a
+- **Historical fixture reproducibility — PASS (then).** New live-data acquisition remains subject to R12. Every derived number emits a
   calculation-ledger row (formula + `yahoo_chart_api_v8` inputs) and is
   `validate_repo`-clean. This clears the prior blocker: the method was only ever a
   hand-computed checklist.

@@ -436,9 +436,9 @@ Mira 的领域安全门——不给交易指令、无持仓不给仓位、instru
 - 通用财务指标筛选（美股）：`tools/mira_data screen`（`just data-screen`）。
   输入是显式候选清单（≤30 个；来自用户、`data/market-default-packs.csv` 或上游
   discovery skill 的产出），不做全市场爬取。可筛维度限于现有数据底座直接支持的：
-  market cap、FCF yield、debt-to-equity、net margin、revenue YoY。产出
+  debt-to-equity、net margin、revenue YoY；R12 后 market cap/FCF yield 暂为 source_gap，直至许可明确的价格适配器接通。产出
   `screening-watchlist.csv` 并自动落 evidence-log + calculation-ledger；结果是
-  screening 档（SEC companyfacts L2 + Yahoo 价格 L5，自算比率 L6），进入单票
+  screening 档（SEC companyfacts L2，自算比率 L6；不会回退 Yahoo 或编造缺失价格），进入单票
   研究前必须对照 filing 核验。
 
 降级规则：筛选对象没有对应执行路径、候选清单缺失、SEC 联系方式未配置或数据拿不到时，
