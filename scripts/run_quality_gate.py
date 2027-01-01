@@ -31,6 +31,10 @@ PY_COMPILE_TARGETS = [
     "scripts/test_ci_contract.py",
     "scripts/test_repo_validation_contracts.py",
     "scripts/test_report_evidence_contract.py",
+    "scripts/test_jonthon_cli_alias.py",
+    "scripts/test_jonthon_report_names.py",
+    "tools/jonthon_data/report_names.py",
+    "tools/jonthon_data/__main__.py",
     "tools/mira_data/report_evidence_contract.py",
     "scripts/validate_release.py",
 ]
@@ -91,6 +95,8 @@ def build_checks(args: argparse.Namespace) -> list[tuple[str, list[str], set[int
             ("ci_contract_tests", [sys.executable, "scripts/test_ci_contract.py"], {0}, True),
             ("repo_validation_contract_tests", [sys.executable, "scripts/test_repo_validation_contracts.py"], {0}, True),
             ("report_evidence_contract_tests", [sys.executable, "scripts/test_report_evidence_contract.py"], {0}, True),
+            ("jonthon_cli_alias_tests", [sys.executable, "scripts/test_jonthon_cli_alias.py"], {0}, True),
+            ("jonthon_report_name_tests", [sys.executable, "scripts/test_jonthon_report_names.py"], {0}, True),
             ("repo_validation", [sys.executable, "scripts/validate_repo.py"], {0}, True),
         ]
     )

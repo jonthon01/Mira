@@ -47,8 +47,8 @@ FETCHERS = {
 }
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="mira_data", description=__doc__)
+def main(argv: list[str] | None = None, *, prog: str = "mira_data") -> int:
+    parser = argparse.ArgumentParser(prog=prog, description=__doc__.replace("mira_data", prog))
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     f = sub.add_parser("fetch", help="fetch a canonical family and emit artifacts")
