@@ -20,6 +20,7 @@ import os
 from typing import Iterable
 
 from .canonical import CanonicalRecord
+from .storage import StoragePolicyError, ensure_private_output_files, safe_filename
 
 EVIDENCE_COLUMNS = [
     "source_id", "claim_area", "claim_type", "claim_text", "source_speaker",
@@ -61,12 +62,18 @@ SOURCE_POLICY = {
     ),
     "yahoo_chart_api_v8": dict(
         provider="Yahoo Finance", speaker="market",
-        license_scope="public_market_data_personal_use", storage_scope="tracked_allowed",
-        redistribution_allowed="derived_only", readiness_impact="supports_working_view",
+        license_scope="automated_acquisition_entitlement_unknown_R12", storage_scope="transient_only",
+        redistribution_allowed="unknown", readiness_impact="supports_working_view",
         freshness_status="acceptable_for_period", confidence="medium",
     ),
     "ibkr_gateway_local": dict(
         provider="Interactive Brokers local Gateway", speaker="broker_gateway",
+        license_scope="user_authorized_brokerage_session", storage_scope="private",
+        redistribution_allowed="no", readiness_impact="supports_working_view",
+        freshness_status="current", confidence="medium",
+    ),
+    "futu_opend_local": dict(
+        provider="Futu OpenD local Gateway", speaker="broker_gateway",
         license_scope="user_authorized_brokerage_session", storage_scope="private",
         redistribution_allowed="no", readiness_impact="supports_working_view",
         freshness_status="current", confidence="medium",
@@ -78,6 +85,32 @@ _DEFAULT_POLICY = dict(
     redistribution_allowed="unknown", readiness_impact="supports_working_view",
     freshness_status="unknown", confidence="medium",
 )
+
+
+def _source_ids(record: CanonicalRecord) -> set[str]:
+    ids={record.posture.source_id}
+    # Derived results inherit every upstream source, not just the primary
+    # posture. Existing producer syntax is source_id[:object] separated by ;.
+    if record.derived and record.upstream_sources:
+        ids.update(v.strip().split(":",1)[0] for v in record.upstream_sources.split(";")
+                   if v.strip() and v.strip()!="not_applicable")
+    return ids
+
+
+def _conservative_policy(ids: set[str], primary: str) -> dict:
+    policy=dict(SOURCE_POLICY.get(primary,_DEFAULT_POLICY))
+    policies=[SOURCE_POLICY.get(k,_DEFAULT_POLICY) for k in sorted(ids)]
+    storage_rank={"tracked_allowed":0,"private":1,"transient_only":2}
+    redistribution_rank={"yes":0,"derived_only":1,"unknown":2,"no":3}
+    policy["storage_scope"]=max((p["storage_scope"] for p in policies),key=storage_rank.__getitem__)
+    policy["redistribution_allowed"]=max((p["redistribution_allowed"] for p in policies),key=redistribution_rank.__getitem__)
+    if any(p["readiness_impact"]!="supports_durable_conclusion" for p in policies):
+        policy["readiness_impact"]="supports_working_view"
+    if len(ids)>1:
+        policy["provider"]="mixed sources (see upstream_source_ids)"
+        policy["license_scope"]="mixed scope; most restrictive applies"
+        policy["confidence"]="medium"
+    return policy
 
 
 def emit_bundle(
@@ -102,13 +135,23 @@ def emit_bundle(
     """
     if not records:
         raise ValueError("no records to emit")
+    source_id = records[0].posture.source_id
+    all_sources=set().union(*(_source_ids(r) for r in records))
+    policy = _conservative_policy(all_sources,source_id)
+    filenames=["dataset-manifest.json","evidence-log.csv","calculation-ledger.csv","ingestion-log.csv"]
+    if series:
+        series_name=safe_filename(series.get("name"))+".csv"
+        filenames.append(series_name)
+    if policy["storage_scope"]=="transient_only":
+        raise StoragePolicyError("storage_scope_blocked: transient-only source cannot be persisted")
+    if policy["storage_scope"]=="private":
+        ensure_private_output_files(out_dir,filenames)
     os.makedirs(out_dir, exist_ok=True)
     retrieved_at = _dt.date.today().isoformat()
-    source_id = records[0].posture.source_id
-    policy = SOURCE_POLICY.get(source_id, _DEFAULT_POLICY)
     ingestion_id = f"{source_id}__{research_object}__{retrieved_at}".lower()
 
-    evidence_rows = [_evidence_row(r, policy, used_by_agent, used_by_skill) for r in records]
+    evidence_rows = [_evidence_row(r,_conservative_policy(_source_ids(r),r.posture.source_id),
+                                  used_by_agent,used_by_skill) for r in records]
     ledger_rows = [_ledger_row(r) for r in records if r.derived]
 
     manifest_path = os.path.join(out_dir, "dataset-manifest.json")
@@ -118,7 +161,7 @@ def emit_bundle(
 
     series_path = None
     if series:
-        series_path = os.path.join(out_dir, f"{series['name']}.csv")
+        series_path = os.path.join(out_dir, series_name)
         _append_csv(series_path, series["columns"], series["rows"])
         dataset_location = os.path.relpath(series_path)
         row_count = len(series["rows"])
@@ -282,6 +325,7 @@ def _write_manifest(path, *, records, ingestion_id, ingestion_route, research_ob
         "prepared_by": "Mira",
         "provider_or_submitter": policy["provider"],
         "source_id": p0.source_id,
+        "upstream_source_ids": sorted(set().union(*(_source_ids(r) for r in records))),
         "source_class": p0.source_class,
         "authority_level": p0.authority_level,
         "access_method": p0.access_method,
@@ -308,9 +352,9 @@ def _write_manifest(path, *, records, ingestion_id, ingestion_route, research_ob
             "known_failure_modes": ["issuer tag drift", "restatements", "delayed aggregator data"],
         },
         "evidence_log_mapping": [
-            {"claim_area": r.metric, "claim_type": p0.claim_type,
-             "evidence_category": p0.evidence_category,
-             "readiness_impact": policy["readiness_impact"]}
+            {"claim_area": r.metric, "claim_type": r.posture.claim_type,
+             "evidence_category": r.posture.evidence_category,
+             "readiness_impact": _conservative_policy(_source_ids(r),r.posture.source_id)["readiness_impact"]}
             for r in records
         ],
         "calculation_ledger_required": "yes" if ledgered else "no",

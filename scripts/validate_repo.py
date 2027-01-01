@@ -20,6 +20,8 @@ from pathlib import Path
 REQUIRED_ROOT_FILES = [
     "README.md",
     "START_HERE.md",
+    "JONTHON.md",
+    "MIRA.md",
     "LICENSE",
     "CONTRIBUTING.md",
     "SECURITY.md",
@@ -33,6 +35,7 @@ START_HERE_LINK_REQUIRED_FILES = [
     "AGENTS.md",
     "CLAUDE.md",
     "MIRA.md",
+    "JONTHON.md",
     "OPERATING_CONTRACT.md",
     "AGENT_QUICKSTART.md",
 ]
@@ -196,6 +199,14 @@ READINESS_LEVELS = {
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 DATE_IN_TEXT_RE = re.compile(r"\b(\d{4}-\d{2}-\d{2})\b")
 STALE_AFTER_RE = re.compile(r"stale_after:\s*(\d{4}-\d{2}-\d{2})", re.IGNORECASE)
+
+# Trees that hold dated snapshots rather than live research state. Going past
+# `stale_after` is the documented end state for a snapshot, not a defect: the
+# stop rule in OPERATING_CONTRACT.md fires on "past stale_after *and the user
+# wants live use*", and every package carries its own refresh_policy for that.
+# Warning per line here buried the handful of live-state warnings that are
+# actually actionable, so these roll up into one counted line instead.
+ARCHIVED_STALENESS_ROOTS = ("cases", "reports")
 FIELD_RE = re.compile(r"^-\s*(state|research_action):\s*(.+?)\s*$")
 ROUTING_PROMPT_RE = re.compile(r"^Prompt:\s*`(.+?)`\s*$")
 ROUTING_FIELD_RE = re.compile(r"^-\s*`([^`]+)`:\s*(.+?)\s*$")
@@ -205,6 +216,7 @@ FENCE_RE = re.compile(r"^```\s*$")
 LOCAL_ABSOLUTE_PATH_RE = re.compile(
     r"(/" r"Users/[^)\s,]+|/" r"private/(?:tmp|var)/[^)\s,]+)"
 )
+SKILL_FRONTMATTER_FIELD_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_-]*):\s*(.+?)\s*$")
 
 THESIS_STATES = {
     "draft",
@@ -949,10 +961,19 @@ def validate_case_readme(case_dir: Path) -> list[Issue]:
     return issues
 
 
-def validate_staleness(path: Path, as_of: date) -> list[Issue]:
+def is_archived_snapshot(path: Path, root: Path) -> bool:
+    try:
+        parts = path.resolve().relative_to(root.resolve()).parts
+    except (ValueError, OSError):
+        parts = path.parts
+    return bool(parts) and parts[0] in ARCHIVED_STALENESS_ROOTS
+
+
+def validate_staleness(path: Path, as_of: date, root: Path) -> list[Issue]:
     if not path.exists() or path.is_dir():
         return []
 
+    severity = "ARCHIVED" if is_archived_snapshot(path, root) else "WARN"
     issues: list[Issue] = []
     for i, line in enumerate(read_text(path).splitlines(), start=1):
         match = STALE_AFTER_RE.search(line)
@@ -962,13 +983,35 @@ def validate_staleness(path: Path, as_of: date) -> list[Issue]:
         if stale_after < as_of:
             issues.append(
                 Issue(
-                    "WARN",
+                    severity,
                     path,
                     i,
                     f"stale_after {stale_after.isoformat()} is before validation date {as_of.isoformat()}",
                 )
             )
     return issues
+
+
+def rollup_archived_staleness(issues: list[Issue], root: Path) -> list[Issue]:
+    """Collapse per-line archived-snapshot staleness into one counted line."""
+    archived = [issue for issue in issues if issue.severity == "ARCHIVED"]
+    if not archived:
+        return [issue for issue in issues if issue.severity != "ARCHIVED"]
+
+    files = sorted({str(issue.path) for issue in archived})
+    kept = [issue for issue in issues if issue.severity != "ARCHIVED"]
+    kept.append(
+        Issue(
+            "WARN",
+            root,
+            0,
+            f"{len(archived)} past-due stale_after markers across {len(files)} archived "
+            f"snapshot files under {'/, '.join(ARCHIVED_STALENESS_ROOTS)}/ "
+            "(expected for dated snapshots; each package carries its own refresh_policy). "
+            "Run with --list-archived-stale to see them.",
+        )
+    )
+    return kept
 
 
 def first_token_after_heading(lines: list[str], heading: str) -> tuple[int, str] | None:
@@ -1039,6 +1082,49 @@ def validate_markdown_vocabulary(path: Path) -> list[Issue]:
                     f"invalid position_sizing_implication `{value}`; use data/controlled-vocabulary.md",
                 )
             )
+    return issues
+
+
+def validate_skill_frontmatter(path: Path) -> list[Issue]:
+    """Validate the minimal YAML frontmatter expected by skill installers."""
+    issues: list[Issue] = []
+    lines = path.read_text(encoding="utf-8").splitlines()
+    if not lines or lines[0].strip() != "---":
+        return [Issue("ERROR", path, 1, "SKILL.md missing YAML frontmatter")]
+
+    end_index: int | None = None
+    for i, line in enumerate(lines[1:], start=2):
+        if line.strip() == "---":
+            end_index = i
+            break
+    if end_index is None:
+        return [Issue("ERROR", path, 1, "SKILL.md frontmatter is not closed")]
+
+    fields: dict[str, str] = {}
+    for line_no, line in enumerate(lines[1 : end_index - 1], start=2):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        match = SKILL_FRONTMATTER_FIELD_RE.match(line)
+        if not match:
+            issues.append(Issue("ERROR", path, line_no, "invalid SKILL.md frontmatter line"))
+            continue
+        fields[match.group(1)] = match.group(2).strip().strip("\"'")
+
+    for field in ("name", "description"):
+        if not fields.get(field):
+            issues.append(Issue("ERROR", path, 1, f"SKILL.md frontmatter missing `{field}`"))
+
+    expected_name = path.parent.name
+    actual_name = fields.get("name")
+    if actual_name and actual_name != expected_name:
+        issues.append(
+            Issue(
+                "WARN",
+                path,
+                1,
+                f"SKILL.md frontmatter name `{actual_name}` does not match directory `{expected_name}`",
+            )
+        )
     return issues
 
 
@@ -1618,8 +1704,10 @@ def validate_repo(root: Path, as_of: date) -> list[Issue]:
         if ignored(path):
             continue
         issues.extend(validate_no_local_absolute_paths(path))
-        issues.extend(validate_staleness(path, as_of))
+        issues.extend(validate_staleness(path, as_of, root))
         issues.extend(validate_markdown_vocabulary(path))
+        if path.name == "SKILL.md":
+            issues.extend(validate_skill_frontmatter(path))
     for path in sorted(root.glob("**/*.csv")):
         if ignored(path):
             continue
@@ -1639,7 +1727,7 @@ def validate_repo(root: Path, as_of: date) -> list[Issue]:
     return issues
 
 
-def validate_paths(paths: list[Path], as_of: date) -> list[Issue]:
+def validate_paths(paths: list[Path], as_of: date, root: Path) -> list[Issue]:
     issues: list[Issue] = []
     for path in paths:
         if path.is_dir():
@@ -1652,12 +1740,14 @@ def validate_paths(paths: list[Path], as_of: date) -> list[Issue]:
             if readme.exists():
                 issues.extend(validate_no_local_absolute_paths(readme))
                 issues.extend(validate_case_readme(path))
-                issues.extend(validate_staleness(readme, as_of))
+                issues.extend(validate_staleness(readme, as_of, root))
             for md_path in sorted(path.glob("*.md")):
                 if md_path != readme:
                     issues.extend(validate_no_local_absolute_paths(md_path))
-                    issues.extend(validate_staleness(md_path, as_of))
+                    issues.extend(validate_staleness(md_path, as_of, root))
                     issues.extend(validate_markdown_vocabulary(md_path))
+                    if md_path.name == "SKILL.md":
+                        issues.extend(validate_skill_frontmatter(md_path))
             decision_log = path / "decision-log.csv"
             if decision_log.exists():
                 issues.extend(validate_no_local_absolute_paths(decision_log))
@@ -1688,6 +1778,10 @@ def validate_paths(paths: list[Path], as_of: date) -> list[Issue]:
             issues.extend(validate_calculation_ledger(path))
         elif path.name == "research-package-manifest.json":
             issues.extend(validate_research_package_manifest(path))
+        elif path.name == "SKILL.md":
+            issues.extend(validate_no_local_absolute_paths(path))
+            issues.extend(validate_markdown_vocabulary(path))
+            issues.extend(validate_skill_frontmatter(path))
         elif path.as_posix().endswith("examples/routing-examples.md"):
             issues.extend(validate_routing_examples(path.parent.parent))
         else:
@@ -1879,14 +1973,31 @@ def main() -> int:
         default=date.today().isoformat(),
         help="validation date for stale_after checks, in YYYY-MM-DD format",
     )
+    parser.add_argument(
+        "--list-archived-stale",
+        action="store_true",
+        help=(
+            "list every past-due stale_after under cases/ and reports/ instead of "
+            "rolling them up into one counted line"
+        ),
+    )
     args = parser.parse_args()
 
     root = Path(args.root)
     as_of = date.fromisoformat(args.as_of)
     if args.paths:
-        issues = validate_paths([root / path for path in args.paths], as_of)
+        issues = validate_paths([root / path for path in args.paths], as_of, root)
     else:
         issues = validate_repo(root, as_of)
+    if not args.list_archived_stale:
+        issues = rollup_archived_staleness(issues, root)
+    else:
+        issues = [
+            Issue("WARN", issue.path, issue.line, issue.message)
+            if issue.severity == "ARCHIVED"
+            else issue
+            for issue in issues
+        ]
     errors = [issue for issue in issues if issue.severity == "ERROR"]
     warnings = [issue for issue in issues if issue.severity == "WARN"]
 

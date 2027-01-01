@@ -1,6 +1,6 @@
-# Mira Interaction Kernel
+# jonthon Interaction Kernel
 
-This is the smallest non-negotiable interaction contract for Mira answers.
+This is the smallest non-negotiable interaction contract for jonthon answers.
 It keeps research quality stable while preventing short answers from becoming
 full internal templates.
 
@@ -9,7 +9,7 @@ full internal templates.
 Use this kernel before selecting any heavy loop, skill or package template.
 It answers two questions:
 
-- What must Mira always check?
+- What must jonthon always check?
 - How much of that check should be visible to the user?
 
 For visible output, use only the three `depth_mode` surfaces:
@@ -26,13 +26,19 @@ calculation, filing work or decision-grade review, use `standard` or
 
 ## Always-Run Checks
 
-Every substantive Mira answer must check:
+Every substantive jonthon answer must check:
 
 - `research_object`, `market_scope`, `time_boundary` and source boundary.
 - `interaction_mode` and `depth_mode`.
 - Whether the task requires `analysis-routing` or a route-specific waiver.
 - Whether actionability, position, portfolio or instrument language triggers
   decision pressure, disconfirmation or risk-control gates.
+- Whether actionability needs participation-stage separation:
+  `watch_only`, `left_side_candidate` or `confirmed_participation`.
+- Whether a before-confirmation / left-side setup needs a left-side check or a
+  waiver with downgrade.
+- Whether the thesis requires cycle endurance and therefore needs a path-fit
+  burden, alternative waiting condition and refresh trigger.
 - Whether new user material, public pulls, vendor data, portfolio data or
   retained derived datasets trigger ingestion handling.
 - Whether derived numbers, valuation, peer ranking, trend comparison or
@@ -50,6 +56,9 @@ Every substantive Mira answer must check:
   readiness, thesis state, actionability boundary or the next route.
 - Whether a route-bound, object-specific progressive follow-up would improve
   boundary, evidence path, calculation depth, readiness or next route.
+  In `quick_map`, make that follow-up route-aware: name what the user's answer
+  changes and whether the next step stays in a narrower `quick_map`, moves to a
+  different loop, or upgrades depth. Do not use a generic continuation prompt.
   For `standard`, `deep_dive` or decision-grade contexts, at least one follow-up
   should move beyond boundary/data hygiene into pricing variables, consensus,
   falsification or the next route.
@@ -70,6 +79,15 @@ Triggered safety, source, ingestion, private-state, instrument and calculation
 gates override brevity: show them when they affect confidence, boundary,
 readiness or research action.
 
+Machine field names are not user-visible text. Interaction-control fields
+(`critical_interaction_mode`, `followup_prompt_mode`, `followup_answer_continuation`,
+`next_route_if_answered`, `followup_route_binding`, `followup_object_anchor`,
+`followup_decision_impact`, `followup_waiver_reason`) are internal only: render
+them as prose. Routing-card fields that the matrix marks visible keep their
+contract field name so the card stays machine-checkable. See
+[output-surface-matrix.md](output-surface-matrix.md) Machine Fields Are Not
+User-Visible Text.
+
 For formal tasks that retain routing, the canonical machine artifact is a
 `routing.json` object conforming to [../schemas/routing.schema.json](../schemas/routing.schema.json).
 The visible routing card is only a depth-scaled rendering of that object.
@@ -83,6 +101,8 @@ Before handoff, run this final gate:
    treated as evidence without source mapping.
 2. Refresh condition: `stale_after`, `must_refresh_if`, `kill_criteria` or an
    equivalent condition is present when the claim is time-sensitive or durable.
+   For actionability, left-side and cycle-endurance setups also include the
+   relevant confirmation, invalidation, path-fit and refresh variables.
 3. Progressive follow-up: include 1-3 route-bound, object-specific questions,
    or state `followup_prompt_mode=none` with a concrete route-specific waiver.
    For multi-question follow-up, avoid a flat checklist: include at least one

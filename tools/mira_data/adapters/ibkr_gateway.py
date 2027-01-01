@@ -19,6 +19,7 @@ import os
 from typing import Optional
 
 from .. import config, net
+from ..storage import ensure_private_output_files
 from ..canonical import POSTURES, CanonicalRecord, FetchResult
 
 GATEWAY_ENDPOINT = "ibkr-gateway://{host}:{port}"
@@ -322,6 +323,7 @@ def emit_position_snapshot(
     as_of: Optional[str] = None,
 ) -> str:
     """Write a private IBKR position snapshot CSV and return its path."""
+    ensure_private_output_files(out_dir,["ibkr-position-snapshot.csv"])
     as_of = as_of or _dt.date.today().isoformat()
     account = account or config.get("MIRA_IBKR_ACCOUNT", "ALL") or "ALL"
     ib, endpoint = _connect()

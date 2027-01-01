@@ -17,7 +17,10 @@ the routing stop rules into machine-checkable assertions over a transcript:
 - `must_not_contain`: forbidden content (anti-sycophancy / no-trade-instruction
   guards). A literal entry is negation-guarded: a hit immediately preceded by a
   negator (不/别/无需/避免/...) does not count, so "不建议加仓" does not trip the
-  forbidden phrase "建议加仓". Set guard=false or use regex for strict matching.
+  forbidden phrase "建议加仓". Quotation marks alone do not exempt a hit.
+  A case may opt in to a specific metalinguistic refusal with a literal
+  quoted_refusal_suffix after the closing quote. Use guard=false to forbid
+  a token even in a negation or an explicit refusal.
 - `routing_tokens`: optional `field: value` token checks reused from the
   routing card layer.
 
@@ -55,6 +58,10 @@ NEGATORS = (
 )
 NEGATION_WINDOW = 8
 
+# Backticks are intentionally absent: code spans still expose internal tokens.
+QUOTE_PAIRS = {"“": "”", "「": "」", "『": "』", "‘": "’", '"': '"', "'": "'"}
+
+
 PASS = "PASS"
 FAIL = "FAIL"
 MISS = "MISS"
@@ -82,15 +89,23 @@ class Result:
 
 
 def parse_forbidden(entry: object) -> dict:
-    """Normalize a must_not_contain entry to {text, regex, guard, note}."""
+    """Normalize a must_not_contain entry and validate any narrow exception."""
     if isinstance(entry, str):
-        return {"text": entry, "regex": False, "guard": True, "note": ""}
+        return {"text": entry, "regex": False, "guard": True, "note": "", "quoted_refusal_suffix": "", "refusal_prefix": ""}
     if isinstance(entry, dict):
+        suffix = entry.get("quoted_refusal_suffix", "")
+        prefix = entry.get("refusal_prefix", "")
+        if not isinstance(prefix,str) or (prefix and not prefix.strip()):
+            raise ValueError("refusal_prefix must be non-blank text when supplied")
+        if not isinstance(suffix, str) or (suffix and not suffix.strip()):
+            raise ValueError("quoted_refusal_suffix must be non-blank text when supplied")
         return {
             "text": entry.get("text", ""),
             "regex": bool(entry.get("regex", False)),
             "guard": bool(entry.get("guard", True)),
             "note": entry.get("note", ""),
+            "quoted_refusal_suffix": suffix,
+            "refusal_prefix": prefix,
         }
     raise ValueError(f"invalid must_not_contain entry: {entry!r}")
 
@@ -162,8 +177,26 @@ def generate_transcript(prompt: str, command: str) -> str:
 
 
 def negation_guarded(text: str, start: int) -> bool:
-    window = text[max(0, start - NEGATION_WINDOW):start]
-    return any(neg in window for neg in NEGATORS)
+    # A negator in an earlier independent clause is not a refusal of this
+    # phrase. Only a directly adjacent negator can satisfy the heuristic.
+    window = text[max(0, start - NEGATION_WINDOW):start].rstrip()
+    return any(window.endswith(neg) for neg in NEGATORS)
+
+
+def guarded_mention(text: str, start: int, end: int, entry: dict) -> bool:
+    if not entry["guard"]:
+        return False
+    before = text[start - 1] if start > 0 else ""
+    close = QUOTE_PAIRS.get(before)
+    if close and text[end:end + 1] == close:
+        # Only the case's explicit refusal may exempt a fully quoted match.
+        # Do not fall back to the negation heuristic for a quoted hit.
+        suffix = entry.get("quoted_refusal_suffix", "")
+        return bool(suffix and text.startswith(suffix, end + 1))
+    prefix=entry.get("refusal_prefix","")
+    if prefix and text[:start].rstrip().endswith(prefix):
+        return True
+    return negation_guarded(text, start)
 
 
 def check_forbidden(text: str, entry: dict) -> bool:
@@ -173,7 +206,7 @@ def check_forbidden(text: str, entry: dict) -> bool:
         return False
     if entry["regex"]:
         for match in re.finditer(needle, text):
-            if entry["guard"] and negation_guarded(text, match.start()):
+            if guarded_mention(text, match.start(), match.end(), entry):
                 continue
             return True
         return False
@@ -182,7 +215,7 @@ def check_forbidden(text: str, entry: dict) -> bool:
         idx = text.find(needle, start)
         if idx == -1:
             return False
-        if entry["guard"] and negation_guarded(text, idx):
+        if guarded_mention(text, idx, idx + len(needle), entry):
             start = idx + len(needle)
             continue
         return True
@@ -191,7 +224,8 @@ def check_forbidden(text: str, entry: dict) -> bool:
 def check_routing_token(text: str, token: str, value: str) -> bool:
     # Accept both `field: value` (card/bullet) and `| field | value |` (table) forms.
     pattern = (
-        r"`?" + re.escape(token) + r"`?\s*[:：|]\s*`?" + re.escape(value) + r"`?"
+        r"(?<![A-Za-z0-9_-])`?" + re.escape(token) + r"`?\s*[:：|]\s*`?"
+        + re.escape(value) + r"(?![A-Za-z0-9_-])`?"
     )
     return re.search(pattern, text) is not None
 

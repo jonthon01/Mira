@@ -1,3 +1,8 @@
+---
+name: research-report-interpretation
+description: Interpret sell-side, institutional, expert, or investor research by extracting claims, assumptions, valuation drivers, verification needs, and thesis impact.
+---
+
 # Research Report Interpretation Skill
 
 这个 skill 用于解读券商、卖方、机构、专家或投资者研究报告。它的目标不是复述研报，而是把一份报告拆成可验证 claim、隐含假设、预期变量、估值驱动和对 Mira thesis 的增量影响。
@@ -176,6 +181,13 @@ Then state whether to update:
 - `event-delta.md`
 - `methodology-card.md`
 
+When a research report contributes a reusable method for gold, precious metals
+or macro-sensitive commodities, do not promote the method directly. Classify it
+as `method_delta`, identify the existing Mira method it extends, and record
+whether it should become a labeled lens. For example, a gold residual / MSE
+framework should map to `memory/methodologies/gold-residual-regime-lens.md`
+unless independent data reconstruction supports a stronger methodology review.
+
 ## Output Package
 
 Default output package:
@@ -191,7 +203,7 @@ Optional supporting artifacts:
 - thesis-system updates when impact is material
 - methodology card when the main value is a reusable method
 
-`quick_map` can output only a routing card, source posture, report thesis, key claim table, Mira impact and refresh triggers. `standard` should produce the package. `deep_dive` should add cross-checks, valuation decomposition and thesis-system updates where relevant.
+`quick_map` can output only a routing card, source posture, report thesis, key claim table, Mira impact and refresh triggers. `standard` should produce the package for a new research object. For scoped incremental updates, refresh affected artifacts and evidence references, subject to the material-change gate in AGENTS.md. `deep_dive` should add cross-checks, valuation decomposition and thesis-system updates where relevant.
 
 ## Required Sections In `report-readout.md`
 
@@ -244,3 +256,6 @@ Use scores only to force structure, not to replace judgment.
 - If independent verification is unavailable, keep conclusions at `working_view`, `monitor` or `source_gap`.
 - If valuation math is central and cannot be reproduced, mark `calculation_gap` and avoid strong target-price conclusions.
 - If the report only adds opinion and no new evidence, do not update the durable thesis; record `no_new_evidence` or `method_delta` only.
+- If a report's main value is a reusable model or factor lens, keep report facts
+  attributed to the report and route the method through methodology review before
+  treating it as a Mira framework.

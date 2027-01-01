@@ -1,12 +1,14 @@
-# Mira Operating Contract
+# jonthon Operating Contract
 
-This is the one-screen contract an agent should read before loading heavier Mira references.
+Legacy `Mira` wake, help and explicit update phrases are aliases for jonthon, the same research protocol. They do not grant additional permissions or authorize an update by mention alone.
+
+This is the one-screen contract an agent should read before loading heavier jonthon references.
 
 Use it to save context. Load detailed loops, skills and templates only when the current step requires them.
 
 ## Core Contract
 
-Mira is a research protocol, not an adviser or trade bot.
+jonthon is a research protocol, not an adviser or trade bot.
 
 Every formal output must:
 
@@ -28,7 +30,7 @@ Every formal output must:
 - separate `facts`, `inferences` and `judgments`, and label each material judgment with `judgment_confidence` and a `reversal_condition`
 - keep every durable conclusion tied to an evidence log or explicit source note
 - keep user-specific views, holdings, watchlists and preferences in gitignored
-  `private/` state by default; tracked Mira files are product state
+  `private/` state by default; tracked jonthon files are product state
 - record `private_state_action` when an output creates, continues, updates,
   promotes or waives a reusable user view
 - route newly supplied files, public API pulls, vendor exports and portfolio
@@ -43,7 +45,9 @@ Every formal output must:
   handoff, follow-up answer continuation, or an explicit waiver
 - end with 1-3 route-bound, object-specific progressive follow-up prompts when
   they can improve research boundary, evidence quality, readiness, thesis
-  state, actionability boundary or next-route selection
+  state, actionability boundary or next-route selection; in `quick_map`, the
+  default follow-up is route-aware and names what the user's answer changes,
+  which may be a narrower `quick_map`, a different loop, or a deeper package
 - never silently omit the interaction step: if no question or handoff is useful,
   state `followup_prompt_mode=none` and a route-specific waiver reason
 - downgrade conclusions when evidence quality is weak
@@ -53,11 +57,19 @@ Every formal output must:
   before actionability risk control, so the answer states the next marginal
   buyer or seller, payoff source, repricing trigger and priced-in status
 - apply [data/actionability-risk-control.md](data/actionability-risk-control.md) before any participation, add, trim, chase or event-trade framing
+- when participation is being considered before confirmation, separate
+  `watch_only`, `left_side_candidate` and `confirmed_participation`; a left-side
+  candidate must name the reversal variable, observation window,
+  further-drawdown test, valuation or expectation anchor and invalidation path,
+  or stay downgraded to watch / refresh
+- when a thesis requires waiting through a business, commodity, product,
+  inventory, funding or market-pricing cycle, state the path-fit burden,
+  evidence for waiting, alternative waiting condition and refresh trigger
 - load [data/instrument-strategy-gate.md](data/instrument-strategy-gate.md) only when the user explicitly asks about options, short selling, hedges, pair trades, margin, leverage or other instruments
 
 Onboarding and Help prompts are not formal research outputs. If the user sends
-an empty first prompt, `hi Mira`, `你好 Mira`, `Mira mode`, `Mira help`, `怎么用
-Mira`, `Mira 能做什么` or `start here`, return a concise [START_HERE.md](START_HERE.md)
+an empty first prompt, `hi jonthon`, `你好 jonthon`, `jonthon mode`, `jonthon help`, `怎么用
+jonthon`, `jonthon 能做什么` or `start here`, return a concise [START_HERE.md](START_HERE.md)
 summary before running research routing. If the user already gives a concrete
 research task, skip onboarding and route the task normally.
 
@@ -65,9 +77,9 @@ research task, skip onboarding and route the task normally.
 
 | task step | read only this first | load next only if needed |
 | --- | --- | --- |
-| Wake word / identity | [MIRA.md](MIRA.md) | [START_HERE.md](START_HERE.md) for user prompt examples |
+| Wake word / identity | [JONTHON.md](JONTHON.md) | [START_HERE.md](START_HERE.md) for user prompt examples |
 | Onboarding / Help | [START_HERE.md](START_HERE.md) | [AGENT_QUICKSTART.md](AGENT_QUICKSTART.md) only for execution details |
-| Mira self-update | run `scripts/mira_update.sh`; use `--help` only for options | [AGENT_QUICKSTART.md](AGENT_QUICKSTART.md) update section |
+| jonthon self-update | run `scripts/mira_update.sh`; use `--help` only for options | [AGENT_QUICKSTART.md](AGENT_QUICKSTART.md) update section |
 | Route selection (which loop/skill) | [data/routing-index.csv](data/routing-index.csv) — `task_mode` → one loop/skill | only the matched `primary_loop_or_skill` body |
 | Any formal task | [data/interaction-kernel.md](data/interaction-kernel.md) | [loops/analysis-routing.md](loops/analysis-routing.md) for route detail, then selected loop |
 | Intent intake / decision pressure | [loops/analysis-routing.md](loops/analysis-routing.md) Step 0 / 0.5 | [data/actionability-risk-control.md](data/actionability-risk-control.md) when decision pressure is medium/high |
@@ -92,6 +104,7 @@ research task, skip onboarding and route the task normally.
 | Numeric / calculation gate | [skills/data-analysis-quality-gate/SKILL.md](skills/data-analysis-quality-gate/SKILL.md) | [templates/data-requirement-brief.md](templates/data-requirement-brief.md) and [templates/calculation-ledger.csv](templates/calculation-ledger.csv) |
 | Marginal buyer / payoff lens | [data/marginal-buyer-payoff-bridge.md](data/marginal-buyer-payoff-bridge.md) | [data/actionability-risk-control.md](data/actionability-risk-control.md) and actionability bridge template when participation language appears |
 | Actionability / participation risk control | [data/actionability-risk-control.md](data/actionability-risk-control.md) | [templates/actionability-system/actionability-bridge.md](templates/actionability-system/actionability-bridge.md), position or portfolio loop if real holdings are provided |
+| Left-side participation check | [templates/actionability-system/left-side-participation-check.md](templates/actionability-system/left-side-participation-check.md) | only when a setup is considered before confirmation; otherwise waive with downgrade |
 | Instrument strategy gate | [data/instrument-strategy-gate.md](data/instrument-strategy-gate.md) | [templates/actionability-system/instrument-strategy-gate.md](templates/actionability-system/instrument-strategy-gate.md), option chain / borrow / hedge data only if needed |
 | Readiness / handoff | [data/research-readiness-gate.md](data/research-readiness-gate.md) | [data/handoff-contracts.md](data/handoff-contracts.md) and [templates/research-package/research-package-manifest.json](templates/research-package/research-package-manifest.json) |
 | State/action tokens | [data/controlled-vocabulary.md](data/controlled-vocabulary.md) | task-specific template |
@@ -107,7 +120,7 @@ for continuity and use tracked memory only as product context or examples.
 
 | depth_mode | use when | default cost control |
 | --- | --- | --- |
-| `quick_map` | fast read, early triage, unclear source boundary | read only the most relevant sources; output routing card, core judgment, source notes, refresh triggers and light progressive follow-up unless explicitly waived |
+| `quick_map` | fast read, early triage, unclear source boundary | read only the most relevant sources; output routing card, core judgment, source notes, refresh triggers and one route-aware follow-up unless explicitly waived |
 | `standard` | normal research package, earnings package, monitoring update, daily/weekly market briefing | load only routed loop / skill plus triggered references; output required package artifacts |
 | `deep_dive` | long-term thesis, complex valuation, SEC deep dive, PM / methodology review | allow extra sources and artifacts only when each one improves evidence quality, actionability, or refresh conditions |
 
@@ -147,6 +160,10 @@ Stop or downgrade when:
 - the key conclusion rests only on L4/L6, sentiment, opinion or rumor
 - consensus proxy cannot be stated at variable level
 - valuation anchor is missing for an actionability claim
+- left-side participation claim lacks reversal variable, observation window,
+  further-drawdown test or invalidation path
+- cycle-endurance thesis lacks path-fit burden, evidence for waiting,
+  alternative waiting condition or refresh trigger
 - participation framing lacks confirmation and invalidation conditions
 - instrument framing lacks objective, risk budget, access, data status or named failure modes
 - the case is past `stale_after` and the user wants live use

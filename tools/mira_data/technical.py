@@ -19,8 +19,10 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 from . import indicators as ind
-from .adapters import yahoo_chart
+from . import config, cutoff, net
+from .adapters import futu_opend, yahoo_chart
 from .canonical import POSTURES, CanonicalRecord
+from .storage import ensure_private_output_files
 
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 _TEMPLATE = os.path.join(_REPO_ROOT, "templates", "technical-analysis-check.csv")
@@ -41,6 +43,7 @@ def template_columns() -> list:
 
 def emit_check_row(out_dir: str, row: dict) -> str:
     """Append a row to ``<out_dir>/technical-analysis-check.csv`` (template schema)."""
+    ensure_private_output_files(out_dir,["technical-analysis-check.csv"])
     os.makedirs(out_dir, exist_ok=True)
     path = os.path.join(out_dir, "technical-analysis-check.csv")
     cols = template_columns()
@@ -55,16 +58,18 @@ def emit_check_row(out_dir: str, row: dict) -> str:
 
 def compute_technical(ticker: str, *, benchmark: str = "SPY", as_of: Optional[str] = None,
                       market_scope: str = "US", lookback_days: int = 252) -> TechnicalResult:
-    as_of = as_of or _dt.date.today().isoformat()
-    tkr = yahoo_chart.fetch_market_price(ticker, range_="2y")
-    rows = tkr.series["rows"]
+    as_of = cutoff.as_of_date(as_of)
+    tkr = _fetch_technical_price(ticker, as_of=as_of)
+    rows = _cutoff_rows(tkr, as_of)
+    if not rows:
+        raise net.FetchError(f"technical_source_gap: no cutoff-eligible bars for {ticker}")
     closes = [r["close"] for r in rows]
     highs = [r["high"] for r in rows]
     lows = [r["low"] for r in rows]
     vols = [r["volume"] for r in rows]
-    adj = [r["adjclose"] if r["adjclose"] is not None else r["close"] for r in rows]
+    adj = [_adjclose(r) for r in rows]
 
-    bench_ret = _benchmark_returns(benchmark)
+    bench_ret = _benchmark_returns(benchmark, as_of=as_of)
 
     close = closes[-1]
     ma20, ma50, ma100, ma200 = (ind.sma(closes, n) for n in (20, 50, 100, 200))
@@ -86,7 +91,8 @@ def compute_technical(ticker: str, *, benchmark: str = "SPY", as_of: Optional[st
     trend = _trend_state(close, ma50, ma200, ma_stack, ret["3m"], vs_high)
     vol_state = _volume_state(vz)
     vty_state = _volatility_state(rv20, rv60)
-    levels = _levels(highs, lows, ma50, ma200)
+    levels = _levels(highs, lows, close, ma20, ma50, ma200)
+    actionability = _actionability_risk(close, ma20, levels)
     score = _context_score(trend, rel["3m"], vol_state)
 
     summary = {
@@ -94,12 +100,12 @@ def compute_technical(ticker: str, *, benchmark: str = "SPY", as_of: Optional[st
         "volatility_state": vty_state, "positioning_risk": "source_gap",
         "technical_context_score": score, "close_price": close,
         "relative_return_3m": rel["3m"],
-        "key_levels": levels, "as_of": as_of,
+        "key_levels": levels, "actionability": actionability, "as_of": as_of,
     }
 
     computed = {
         "case_id": "", "ticker": ticker.upper(), "market": market_scope, "as_of_date": as_of,
-        "price_source_id": "yahoo_chart_api_v8", "benchmark": benchmark.upper(),
+        "price_source_id": tkr.records[0].posture.source_id, "benchmark": benchmark.upper(),
         "sector_or_peer_benchmark": "source_gap", "lookback_days": lookback_days,
         "close_price": _r(close), "avg_daily_value_traded": _r(advt),
         "return_1m": _r(ret["1m"]), "return_3m": _r(ret["3m"]), "return_6m": _r(ret["6m"]),
@@ -111,19 +117,26 @@ def compute_technical(ticker: str, *, benchmark: str = "SPY", as_of: Optional[st
         "max_drawdown_from_recent_high_pct": _r(mdd), "trend_state": trend,
         "key_support_levels": levels["support"], "key_resistance_levels": levels["resistance"],
         "trigger_level": levels["trigger"], "invalidation_level": levels["invalidation"],
+        "extension_from_ma20_pct": _r(actionability["extension_from_ma20_pct"]),
+        "current_entry_rr": _r(actionability["current_entry_rr"]),
+        "pullback_entry_rr": _r(actionability["pullback_entry_rr"]),
+        "chase_risk_state": actionability["chase_risk_state"],
+        "preferred_wait_zone": actionability["preferred_wait_zone"],
         "volume_vs_20d_avg": _r(vol20), "volume_vs_60d_avg": _r(vol60), "volume_zscore": _r(vz),
         "realized_vol_20d": _r(rv20), "realized_vol_60d": _r(rv60), "atr_14": _r(atr14),
         "normalized_atr_14": _r(natr), "positioning_risk": "source_gap",
         "technical_context_score": score,
         "evidence_limitations": "Daily delayed L5 market data; indicators are reproducible heuristics; "
-                                "options/short-interest/intraday=source_gap; levels are swing/MA references, not fitted.",
-        "upstream_sources": f"yahoo_chart_api_v8:{ticker.upper()};yahoo_chart_api_v8:{benchmark.upper()}",
+                                "options/short-interest/intraday=source_gap unless separately fetched; levels are swing/MA references, not fitted; "
+                                "historical source revision vintage is unverified.",
+        "upstream_sources": f"{tkr.records[0].posture.source_id}:{ticker.upper()};{_benchmark_source_id(benchmark)}:{benchmark.upper()}",
         "stale_after": _stale_after(as_of),
         "must_refresh_if": "close below invalidation_level, next earnings/material event, or 20 trading days",
         "notes": "Generated by tools/mira_data technical (P2).",
     }
     row = _fill_row(computed)
-    derived = _derived_records(ticker, benchmark, as_of, market_scope, ret, rel, rv20, mdd, score)
+    derived = _derived_records(ticker, benchmark, as_of, market_scope, ret, rel, rv20, mdd,
+                               score, actionability)
     return TechnicalResult(row=row, derived=derived, summary=summary)
 
 
@@ -179,17 +192,70 @@ def _volatility_state(rv20, rv60) -> str:
     return "normal"
 
 
-def _levels(highs, lows, ma50, ma200) -> dict:
+def _levels(highs, lows, close, ma20, ma50, ma200) -> dict:
     swing_hi = max(_last(highs, 20)) if _last(highs, 20) else None
     swing_lo = min(_last(lows, 20)) if _last(lows, 20) else None
-    support = ";".join(_fmt_levels([swing_lo, ma50, ma200]))
+    support_candidates = [swing_lo, ma20, ma50, ma200]
+    support = ";".join(_fmt_levels(support_candidates))
     resistance = ";".join(_fmt_levels([swing_hi]))
+    lower_supports = sorted(
+        [v for v in support_candidates if v is not None and v < close],
+        reverse=True,
+    )
     return {
         "support": support or "source_gap",
         "resistance": resistance or "source_gap",
         "trigger": _r(swing_hi) if swing_hi else "source_gap",
         "invalidation": _r(ma200) if ma200 else "source_gap",
+        "nearest_support": lower_supports[0] if lower_supports else None,
+        "next_support": lower_supports[1] if len(lower_supports) > 1 else None,
+        "swing_high": swing_hi,
     }
+
+
+def _actionability_risk(close, ma20, levels) -> dict:
+    trigger = levels.get("swing_high")
+    nearest = levels.get("nearest_support")
+    next_support = levels.get("next_support")
+    extension = (close / ma20 - 1) if ma20 else None
+    current_rr = _rr(close, trigger, nearest)
+    pullback_rr = _rr(nearest, trigger, next_support) if nearest and next_support else None
+    return {
+        "extension_from_ma20_pct": extension,
+        "current_entry_rr": current_rr,
+        "pullback_entry_rr": pullback_rr,
+        "chase_risk_state": _chase_risk_state(extension, current_rr),
+        "preferred_wait_zone": _preferred_wait_zone(close, nearest, ma20),
+    }
+
+
+def _rr(entry, target, stop, min_risk_pct=0.02):
+    if None in (entry, target, stop):
+        return None
+    risk = entry - stop
+    reward = target - entry
+    if risk <= 0 or reward <= 0:
+        return 0.0
+    if risk / entry < min_risk_pct:
+        return None
+    return reward / risk
+
+
+def _chase_risk_state(extension, current_rr) -> str:
+    if current_rr is None:
+        return "source_gap"
+    if (extension is not None and extension >= 0.15) or (current_rr is not None and current_rr < 1):
+        return "high"
+    if (extension is not None and extension >= 0.08) or (current_rr is not None and current_rr < 2):
+        return "medium"
+    return "low"
+
+
+def _preferred_wait_zone(close, nearest_support, ma20) -> str:
+    vals = _fmt_levels([v for v in (nearest_support, ma20) if v is not None and v < close])
+    if not vals:
+        return "source_gap"
+    return ";".join(dict.fromkeys(vals))
 
 
 def _context_score(trend, rel3, vol_state) -> int:
@@ -206,10 +272,13 @@ def _context_score(trend, rel3, vol_state) -> int:
 
 # --- derived records (ledgered) --------------------------------------------
 
-def _derived_records(ticker, benchmark, as_of, market_scope, ret, rel, rv20, mdd, score) -> list:
-    base = POSTURES["yahoo_chart"]
-    up = f"yahoo_chart_api_v8:{ticker.upper()}"
-    up_rel = f"{up};yahoo_chart_api_v8:{benchmark.upper()}"
+def _derived_records(ticker, benchmark, as_of, market_scope, ret, rel, rv20, mdd, score,
+                     actionability) -> list:
+    base = POSTURES["futu_opend"] if _default_market_provider() == "futu_opend" else POSTURES["yahoo_chart"]
+    source_id = base.source_id
+    bench_source_id = _benchmark_source_id(benchmark)
+    up = f"{source_id}:{ticker.upper()}"
+    up_rel = f"{up};{bench_source_id}:{benchmark.upper()}"
     specs = [
         ("return_3m", ret["3m"], "ratio", f"adjclose[-1]/adjclose[-64] - 1", up),
         ("relative_return_3m", rel["3m"], "ratio",
@@ -217,6 +286,15 @@ def _derived_records(ticker, benchmark, as_of, market_scope, ret, rel, rv20, mdd
         ("realized_vol_20d", rv20, "annualized_stdev", "pstdev(logret[-20:]) * sqrt(252)", up),
         ("max_drawdown_from_recent_high_pct", mdd, "ratio", "min(close/running_peak - 1) over 252d", up),
         ("technical_context_score", score, "score_0_100", "50 + trend + rel3m_sign + volume_adj", up_rel),
+        ("extension_from_ma20_pct", actionability["extension_from_ma20_pct"], "ratio",
+         "close/ma20 - 1", up),
+        ("current_entry_rr", actionability["current_entry_rr"], "reward_to_risk",
+         "(20d_high - close) / (close - nearest_support_below_close); "
+         "source_gap if risk distance < 2% of entry", up),
+        ("pullback_entry_rr", actionability["pullback_entry_rr"], "reward_to_risk",
+         "(20d_high - nearest_support_below_close) / "
+         "(nearest_support_below_close - next_support_below_close); "
+         "source_gap if risk distance < 2% of entry", up),
     ]
     out = []
     for metric, value, unit, formula, upstream in specs:
@@ -235,13 +313,40 @@ def _derived_records(ticker, benchmark, as_of, market_scope, ret, rel, rv20, mdd
 
 # --- helpers ---------------------------------------------------------------
 
-def _benchmark_returns(benchmark: str) -> dict:
+def _benchmark_returns(benchmark: str, *, as_of: str) -> dict:
     try:
-        b = yahoo_chart.fetch_market_price(benchmark, range_="2y")
-    except Exception:
+        b = _fetch_technical_price(benchmark, as_of=as_of)
+        adj = [_adjclose(r) for r in _cutoff_rows(b, as_of)]
+    except net.FetchError:
         return {k: None for k in ind.TD}
-    adj = [r["adjclose"] if r["adjclose"] is not None else r["close"] for r in b.series["rows"]]
     return {k: ind.pct_return(adj, td) for k, td in ind.TD.items()}
+
+
+def _cutoff_rows(result, as_of: str) -> list[dict]:
+    return sorted((r for r in (result.series or {}).get("rows", [])
+                   if cutoff.on_or_before(r.get("date"), as_of)),
+                  key=lambda r: r["date"])
+
+
+def _fetch_technical_price(symbol: str, *, as_of: str):
+    if _default_market_provider() == "futu_opend":
+        start=(_dt.date.fromisoformat(as_of)-_dt.timedelta(days=735)).isoformat()
+        return futu_opend.fetch_historical_bars(symbol, as_of=as_of, start=start, end=as_of, ktype="K_DAY")
+    raise net.FetchError("technical_source_gap: R12 requires an authorized price source; Yahoo fallback disabled")
+
+
+def _default_market_provider() -> str:
+    return (config.get("MIRA_MARKET_DATA_DEFAULT_SOURCE", "") or "").strip().lower()
+
+
+def _benchmark_source_id(benchmark: str) -> str:
+    if _default_market_provider() == "futu_opend":
+        return POSTURES["futu_opend"].source_id
+    return POSTURES["yahoo_chart"].source_id
+
+
+def _adjclose(row: dict):
+    return row.get("adjclose") if row.get("adjclose") is not None else row["close"]
 
 
 def _fill_row(computed: dict) -> dict:

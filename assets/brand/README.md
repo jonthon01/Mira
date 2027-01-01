@@ -1,6 +1,8 @@
-# Mira Brand Assets
+# jonthon Brand Assets
 
-Avatar and project preview exports for Mira's public profile and repository
+Historical asset filenames remain compatibility references; use the existing text-free visual alternatives until new jonthon-branded artwork is approved. Do not relabel an existing Mira-text image as new artwork.
+
+Avatar and project preview exports for jonthon's public profile and repository
 presentation.
 
 ## Files
@@ -26,4 +28,4 @@ All exported image files are under 1 MB.
 
 ## Creative Direction
 
-Original owl-inspired female hero for Mira: calm, observant, nocturnal, evidence-first, with subtle AI, investment research, data analysis, and market-chart motifs.
+Original owl-inspired female hero for jonthon: calm, observant, nocturnal, evidence-first, with subtle AI, investment research, data analysis, and market-chart motifs.

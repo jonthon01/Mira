@@ -99,7 +99,6 @@ default_remote_ref() {
 
 upstream=""
 remote=""
-update_mode=""
 checkout_label=""
 
 if [ -n "$branch" ]; then
@@ -111,7 +110,6 @@ if [ -n "$branch" ]; then
     exit 1
   fi
   remote="${upstream%%/*}"
-  update_mode="branch"
   checkout_label="Local branch '$branch'"
 else
   remote="$(git remote | sed -n '1p')"
@@ -126,7 +124,6 @@ else
     echo "Current checkout is detached and no default remote branch was found."
     exit 1
   fi
-  update_mode="detached"
   checkout_label="Detached HEAD"
 fi
 
@@ -174,19 +171,13 @@ echo "$checkout_label is behind $upstream."
 
 if [ "$dry_run" -eq 1 ]; then
   status "would_update"
-  if [ "$update_mode" = "branch" ]; then
-    echo "Dry run only; would run: git pull --ff-only"
-  else
-    echo "Dry run only; would run: git merge --ff-only $upstream"
-  fi
+  echo "Dry run only; would run: git merge --ff-only $remote_head"
   exit 0
 fi
 
-if [ "$update_mode" = "branch" ]; then
-  git pull --ff-only
-else
-  git merge --ff-only "$upstream"
-fi
+# Merge the exact commit whose ancestry was checked above. A second pull
+# would fetch again (even with --no-fetch) and could change that target.
+git merge --ff-only "$remote_head"
 
 if [ "$run_validate" -eq 1 ]; then
   if ! python3 scripts/validate_repo.py; then

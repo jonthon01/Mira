@@ -7,8 +7,8 @@ fundamental criteria" (e.g. high FCF yield, low leverage). Deliberately lite
 - universe = an explicit candidate list (≤ ``MAX_TICKERS``), never a
   whole-market crawl (DATA_POLICY: on-demand read, no bulk crawling);
 - dimensions = only what the existing substrate already supports — SEC
-  companyfacts flows/balances (L2) plus the Yahoo last close (L5) for
-  market cap;
+  companyfacts flows/balances (L2). Price-derived metrics stay source_gap
+  until an authorized price source is configured and wired;
 - flow metrics use the latest complete fiscal year, sidestepping the
   companyfacts Q2/Q3 year-to-date trap (see fundamentals.py);
 - results are screening-grade: Mira-derived ratios are L6 ``derived_calculation``
@@ -30,10 +30,10 @@ import time
 from dataclasses import dataclass, field
 from typing import Optional
 
-from . import net
+from . import net, cutoff
 from .adapters import sec_companyfacts as scf
-from .adapters import yahoo_chart
 from .canonical import POSTURES, CanonicalRecord
+from .storage import ensure_private_output_files
 from .fundamentals import _yoy
 
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -59,7 +59,7 @@ CRITERIA: dict[str, tuple[str, str]] = {
 
 _METRIC_COLUMNS = ("market_cap_usd", "fcf_yield", "debt_to_equity", "net_margin", "revenue_yoy")
 
-_TIER_NOTE = ("screening_grade: SEC companyfacts L2 + Yahoo price L5; Mira-derived "
+_TIER_NOTE = ("screening_grade: SEC companyfacts L2; market-price fields gap pending an authorized source; "
               "ratios L6 (ledgered); verify vs filings before durable use")
 
 _NEXT_ACTION = {
@@ -83,6 +83,7 @@ def template_columns() -> list:
 
 def emit_watchlist_rows(out_dir: str, rows: list) -> str:
     """Append rows to ``<out_dir>/screening-watchlist.csv`` (template schema)."""
+    ensure_private_output_files(out_dir,["screening-watchlist.csv"])
     os.makedirs(out_dir, exist_ok=True)
     path = os.path.join(out_dir, "screening-watchlist.csv")
     cols = template_columns()
@@ -117,7 +118,7 @@ def screen_candidates(tickers: list, criteria: dict, *, as_of: Optional[str] = N
             "bounded candidate triage, not a market crawl — narrow the universe first")
 
     scf._require_contact()
-    as_of = as_of or _dt.date.today().isoformat()
+    as_of = cutoff.as_of_date(as_of)
     cik_map = _cik_map(symbols)
 
     rows: list[dict] = []
@@ -155,34 +156,19 @@ def _screen_one(sym: str, cik: Optional[str], criteria: dict, as_of: str,
                     price_as_of="source_gap", gaps=["companyfacts_fetch"],
                     notes=str(exc)[:160]), []
 
-    obs = {m: scf.metric_observations(facts, m)
+    obs = {m: scf.metric_observations(facts, m, as_of=as_of)
            for m in ("revenue", "net_income", "operating_cash_flow", "capex",
                      "long_term_debt", "stockholders_equity", "shares_outstanding")}
 
     gaps: list[str] = []
-    price = price_date = None
-    try:
-        price, price_date = _last_close(sym)
-    except net.FetchError:
-        gaps.append("market_price")
+    # R12: screening has no licensed market-price adapter wired. Preserve
+    # SEC-only criteria, and do not compute market cap or FCF yield from an
+    # unknown price. No automatic fallback or authored Yahoo lineage.
+    gaps.append("market_price")
 
     metrics: dict[str, float] = {}
     formulas: dict[str, tuple[str, str]] = {}  # metric -> (formula, upstream_kind)
     basis_bits: list[str] = []
-
-    shares = _latest_instant(obs["shares_outstanding"])
-    if price is not None and shares is not None and _fresh(shares, as_of):
-        metrics["market_cap_usd"] = price * shares["val"]
-        formulas["market_cap_usd"] = (
-            f"last_close({price_date}) * shares_outstanding({shares['end']})", "sec+yahoo")
-
-    fy, ocf, capex = _common_annual(obs["operating_cash_flow"], obs["capex"])
-    if (ocf is not None and capex is not None and metrics.get("market_cap_usd")
-            and _fresh(ocf, as_of)):
-        metrics["fcf_yield"] = (ocf["val"] - capex["val"]) / metrics["market_cap_usd"]
-        formulas["fcf_yield"] = (
-            f"(operating_cash_flow(FY{fy}) - capex(FY{fy})) / market_cap_usd", "sec+yahoo")
-        basis_bits.append(f"flows FY{fy}")
 
     debt = _latest_instant(obs["long_term_debt"])
     equity = _latest_instant(obs["stockholders_equity"])
@@ -206,15 +192,12 @@ def _screen_one(sym: str, cik: Optional[str], criteria: dict, as_of: str,
             f"revenue(FY{latest.get('fy')} {latest.get('fp')}) / "
             f"revenue(FY{base.get('fy')} {base.get('fp')}) - 1", "sec")
 
-    if price_date:
-        basis_bits.append(f"price {price_date}")
-
     status, gap_criteria = _evaluate(criteria, metrics)
     gaps.extend(gap_criteria)
 
     row = _row(sym, as_of, market_scope, status, criteria, metrics,
                basis="; ".join(basis_bits) or "source_gap",
-               price_as_of=price_date or "source_gap", gaps=gaps)
+               price_as_of="source_gap", gaps=gaps)
     recs = _derived_records(sym, as_of, market_scope, metrics, formulas) if status == "pass" else []
     return row, recs
 
@@ -248,7 +231,8 @@ def _row(sym, as_of, market_scope, status, criteria, metrics, *, basis,
         "fundamentals_basis": basis,
         "price_as_of": price_as_of,
         "data_gaps": ";".join(dict.fromkeys(gaps)) or "none",
-        "upstream_sources": f"sec_companyfacts_api:{sym};yahoo_chart_api_v8:{sym}",
+        # Price route is blocked; never assert Yahoo was acquired.
+        "upstream_sources": f"sec_companyfacts_api:{sym}",
         "evidence_tier_note": _TIER_NOTE,
         "next_action": _NEXT_ACTION[status],
         "notes": notes,
@@ -264,7 +248,6 @@ def _derived_records(sym, as_of, market_scope, metrics, formulas) -> list:
     base = POSTURES["sec_companyfacts"]
     upstream = {
         "sec": f"sec_companyfacts_api:{sym}",
-        "sec+yahoo": f"sec_companyfacts_api:{sym};yahoo_chart_api_v8:{sym}",
     }
     family = {"market_cap_usd": "valuation_snapshot", "fcf_yield": "valuation_snapshot"}
     out = []
@@ -319,13 +302,17 @@ def _fresh(row: dict, as_of: str) -> bool:
     """True when the observation's period end is recent enough to screen on."""
     try:
         end = _dt.date.fromisoformat(row.get("end", ""))
-        return (_dt.date.fromisoformat(as_of) - end).days <= _STALE_DAYS
+        return 0 <= (_dt.date.fromisoformat(as_of) - end).days <= _STALE_DAYS
     except ValueError:
         return False
 
 
-def _last_close(sym: str) -> tuple[float, str]:
-    res = yahoo_chart.fetch_market_price(sym, range_="1mo")
+def _last_close(sym: str, *, as_of: str | None = None) -> tuple[float, str]:
+    raise net.FetchError("source_gap: R12 screening requires an authorized market-price provider")
+
+
+def _select_last_close(res) -> tuple[float, str]:
+    # Pure selector for authorized or synthetic normalized price observations.
     rows = res.series["rows"]
     for rec in res.records:
         if rec.metric == "last_close" and rec.value is not None:
@@ -337,14 +324,9 @@ def _last_close(sym: str) -> tuple[float, str]:
 
 def _cik_map(symbols: list) -> dict:
     """One ticker-map fetch resolves every candidate (vs one fetch per ticker)."""
-    data = net.get_json(scf.TICKER_MAP_URL)
+    data = scf.load_ticker_cik_map()
     want = set(symbols)
-    out = {}
-    for row in data.values():
-        t = str(row.get("ticker", "")).upper()
-        if t in want:
-            out[t] = f"{int(row['cik_str']):010d}"
-    return out
+    return {ticker: cik for ticker, cik in data.items() if ticker in want}
 
 
 def _criteria_label(criteria: dict) -> str:

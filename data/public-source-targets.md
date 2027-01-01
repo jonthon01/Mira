@@ -1,6 +1,6 @@
 # Public Source Targets
 
-这个文件定义公开网页/公开端点的按需读取目标。它不是订阅、采集或落库计划；agent 只在研究需要时打开对应页面或端点，读取并解析当时可见的数据。
+这个文件定义公开网页/公开端点的按需读取目标。它不是订阅、采集或落库计划；agent 只在研究需要、且来源明确授权自动读取时打开对应网页或端点；R12 许可边界优先于历史 target。Yahoo、Google Finance、StockAnalysis、MacroTrends、Finviz、Stooq 均停用自动采集，已存历史证据不改写。
 
 `source-registry.csv` 里可以登记可复用 target 模板；进入具体研究包时，必须在 `evidence-log.csv` 或 case notes 里写清楚实际 ticker、CIK、series id、日期区间、读取日期和 as-of date。
 
@@ -11,32 +11,32 @@
 | layer | default targets | role |
 | --- | --- | --- |
 | 原始披露 | SEC EDGAR company submissions、companyfacts、公司 IR | 核心事实、财务、公告时间线 |
-| 市场快照 | Yahoo Finance quote、statistics、history、options、holders | 价格、估值、技术面、量价、持仓、期权和市场背景 |
-| 财务交叉核验 | Yahoo Finance financials、StockAnalysis、MacroTrends | 快速 screening 和趋势核验 |
+| 市场快照 | 授权的交易所、指数公司或 broker/provider | 价格、估值、技术面、量价、持仓、期权和市场背景 |
+| 财务交叉核验 | 官方 SEC/公司 IR/授权结构化来源 | 快速 screening 和趋势核验 |
 | 宏观背景 | FRED、BLS、BEA | 利率、通胀、就业、GDP、行业周期 |
-| 新闻与叙事 | Yahoo Finance news、主流媒体原文、X/YouTube watchlist | 事件发现、情绪和叙事变化 |
+| 新闻与叙事 | 主流媒体原文、获授权的 X/YouTube watchlist | 事件发现、情绪和叙事变化 |
 | ETF 新发发现 | 交易所 new listings、issuer launch pages、SEC fund filings、ETF.com launch news | 新上市 ETF 候选、申请状态、产品语境 |
 | 非美本地市场披露 | CNINFO / SSE / SZSE、HKEXnews、JPX / EDINET、MOPS / TWSE、DART / KRX、ESMA / OAM / Euronext | 本地公告、监管披露、上市状态、行情和市场结构 |
 
 ## Non-US Equity Targets
 
-非美单股研究不能默认把 SEC / Yahoo Finance 当成完整 source stack。默认顺序是：
+非美单股研究不能默认用 SEC 或历史聚合站替代本地 source stack。默认顺序是：
 
 1. 本地监管、交易所或官方披露平台。
 2. 公司 IR 的公告、年报、季报、presentation 和 webcast。
 3. 交易所或官方行情 / 统计入口。
-4. Yahoo Finance、Stooq 或其他聚合页，只做延迟行情、估值或三表 screening 交叉核验。
+4. 经授权的独立延迟来源做行情、估值或三表交叉核验；缺授权则 source_gap。
 5. 专业媒体、卖方、社交源只用于事件发现、叙事和解释，不能替代本地披露。
 
 分市场默认 target：
 
 | market | primary disclosure targets | market / structure targets | notes |
 | --- | --- | --- | --- |
-| A 股 | `cninfo_a_share_disclosure_search`; `sse_listed_company_announcements`; `szse_listed_company_announcements` | `csrc_listed_company_disclosure_rules`; Yahoo / Stooq as delayed cross-check | CNINFO、上交所、深交所优先。若涉及政策、再融资、减持、停复牌、指数/北向资金或治理折价，必须跑 market-structure-policy gate。 |
-| 港股 | `hkexnews_listed_company_publications`; company IR | `hkex_new_listing_information`; `hkex_ccass_shareholding_search`; Yahoo / Stooq as delayed cross-check | HKEXnews 是公告和报告主入口。CCASS 只能说明中央结算系统参与者持仓/托管状态，不等于最终实益拥有人。 |
-| 日股 | `jpx_company_announcements_service`; `edinet_disclosure_system`; company IR | `jpx_listed_company_search`; Yahoo / Stooq as delayed cross-check | JPX 英文公告可能是摘要或英文材料，关键事实应回到日文 TDnet / EDINET / issuer IR。 |
-| 台股 | `mops_twse_disclosure_search`; company IR | `twse_market_statistics`; Yahoo / Stooq as delayed cross-check | MOPS 优先用于公告、财报、重大讯息；TWSE 统计用于价格、成交和上市状态。 |
-| 韩股 | `opendart_fss_api`; `english_dart_fss`; company IR | `krx_kind_disclosure_system`; Yahoo / Stooq as delayed cross-check | English DART 有翻译/法律效力限制；关键结论优先用 Korean DART / OpenDART 的原始记录。 |
+| A 股 | `cninfo_a_share_disclosure_search`; `sse_listed_company_announcements`; `szse_listed_company_announcements` | `csrc_listed_company_disclosure_rules`; independent authorized delayed cross-check or source_gap | CNINFO、上交所、深交所优先。若涉及政策、再融资、减持、停复牌、指数/北向资金或治理折价，必须跑 market-structure-policy gate。 |
+| 港股 | `hkexnews_listed_company_publications`; company IR | `hkex_new_listing_information`; `hkex_ccass_shareholding_search`; independent authorized delayed cross-check or source_gap | HKEXnews 是公告和报告主入口。CCASS 只能说明中央结算系统参与者持仓/托管状态，不等于最终实益拥有人。 |
+| 日股 | `jpx_company_announcements_service`; `edinet_disclosure_system`; company IR | `jpx_listed_company_search`; independent authorized delayed cross-check or source_gap | JPX 英文公告可能是摘要或英文材料，关键事实应回到日文 TDnet / EDINET / issuer IR。 |
+| 台股 | `mops_twse_disclosure_search`; company IR | `twse_market_statistics`; independent authorized delayed cross-check or source_gap | MOPS 优先用于公告、财报、重大讯息；TWSE 统计用于价格、成交和上市状态。 |
+| 韩股 | `opendart_fss_api`; `english_dart_fss`; company IR | `krx_kind_disclosure_system`; independent authorized delayed cross-check or source_gap | English DART 有翻译/法律效力限制；关键结论优先用 Korean DART / OpenDART 的原始记录。 |
 | 欧股 | issuer IR; national OAM routed through `ec_transparency_oam_directory` | `esma_issuer_disclosure_hub`; `euronext_live_markets`; venue pages | 欧洲没有单一“欧股 EDGAR”。先确定上市地、issuer home member state、OAM、交易场所和 ISIN，再登记具体 OAM 或公司 IR source。 |
 
 记录要求：
@@ -63,9 +63,9 @@
 
 规则：`market_scope` 与语言正交——中文用户研究美股仍套用 US 包（EDGAR/USD/US GAAP），输出语言由 `output_language` 决定。若某市场只找到聚合行情而缺本地披露，按 `coverage_gap_action` 降级，不得升级为 durable thesis。
 
-## Yahoo Finance Targets
+## Yahoo Finance Historical Target Catalog — R12 disabled
 
-Yahoo Finance 适合做公开市场数据入口，但不作为公司原始事实来源：
+以下保留历史用途以便旧证据追踪；不是新自动采集入口、网络读取授权或存储许可：
 
 - `quote`: 最新价、涨跌幅、市值、成交量、估值快照。
 - `history`: 日线价格和成交量，用于技术面和回撤/收益测算。
@@ -104,11 +104,16 @@ Yahoo Finance 适合做公开市场数据入口，但不作为公司原始事实
 [time-policy.md](time-policy.md) 的 Market-Date Resolution，再套用
 [live-data-source-policy.md](live-data-source-policy.md)。默认目标不是固定供应商，而是按市场选择最窄的可用实时或延迟源：
 
+Local override: if this machine has `MIRA_MARKET_DATA_DEFAULT_SOURCE=futu_opend`
+and OpenD is reachable, use `futu_opend_local` first for entitled quote-bearing
+markets configured in `private/mira-data.env`. Use authorized public pages only as fallback or
+cross-check. Persist provider artifacts only if the rights explicitly cover local storage; a `private/` path is not a license.
+
 | need | preferred targets | fallback targets | output requirement |
 | --- | --- | --- | --- |
-| US index snapshot | official index/exchange page where available; Google Finance; Yahoo Finance; Stooq; authorized provider | timestamped CNBC/MarketWatch/Reuters/Bloomberg live coverage when quote endpoints fail | index level, pct change, `quote_time`, source freshness, VIX or volatility context when judging panic |
-| US single-stock snapshot | exchange/Nasdaq/NYSE page where available; Google Finance; Yahoo Finance quote; authorized provider | timestamped professional media live article | price move, volume/relative move where available, event source if explaining why |
-| Non-US equity snapshot | local exchange or official market page first; issuer IR for event source | Yahoo/Stooq/Google as delayed cross-check | local source status or explicit delayed/aggregated caveat |
+| US index snapshot | official index/exchange page where permitted; authorized provider | timestamped CNBC/MarketWatch/Reuters/Bloomberg live coverage when quote endpoints fail | index level, pct change, `quote_time`, source freshness, VIX or volatility context when judging panic |
+| US single-stock snapshot | exchange/Nasdaq/NYSE page where permitted; authorized provider | timestamped professional media live article | price move, volume/relative move where available, event source if explaining why |
+| Non-US equity snapshot | local exchange or official market page first; issuer IR for event source | independent authorized delayed cross-check or source_gap | local source status or explicit delayed/aggregated caveat |
 | Macro/rates reaction | official release page plus Treasury/FRED/Fed/BLS/BEA where applicable | timestamped professional media live coverage | released number source, reaction source, publish/quote time |
 | Volatility/options context | Cboe/VIX or exchange/provider option data | aggregated quote page | quote time, expiry if options chain is used |
 
@@ -156,7 +161,7 @@ ETF 新发发现是按需搜索，不是后台批量采集。默认先覆盖：
 ## Usage Rules
 
 - 只在具体研究问题需要时读取目标页面；不要因为 target 存在就自动扫全量页面。
-- 核心业务和财务事实优先使用 `L1/L2`；Yahoo、StockAnalysis、MacroTrends 只作为 `L5` secondary 或 signal。
+- 核心业务和财务事实优先使用 `L1/L2`；历史 Yahoo、StockAnalysis、MacroTrends 仅保留原 `L5` 证据层级；R12 不授权新的自动读取或存储。
 - 同一指标如果聚合站之间不一致，先检查口径、时间点、调整项，再回到 SEC 或公司披露。
 - SEC supplement 只补充当前研究的事实核验；专项拆 10-K / 10-Q / S-1 / proxy / 8-K exhibit 时进入 `skills/sec-filing-analysis/SKILL.md`。
 - SEC companyfacts 指标必须记录 CIK、taxonomy、tag、unit、period、form、filed date 和 frame（如有）；非标准 tag 或公司自定义 tag 不能直接做跨公司比较。

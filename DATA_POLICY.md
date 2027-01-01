@@ -21,7 +21,7 @@ Each public case should include:
 
 - Public company filings, issuer pages, exchange pages, regulator releases, and
   official datasets.
-- Public market-data pages, with the provider and as-of date recorded.
+- Public market-data pages only where acquisition and retention rights permit the proposed use, with the provider and as-of date recorded. R12 restrictions in [data/live-data-source-policy.md](data/live-data-source-policy.md) supersede historical fallback lists; accessibility and private storage paths are not permission.
 - Short summaries of public articles, research notes, and commentary, with
   source metadata and links.
 - Derived calculations when inputs, formulas, and assumptions are visible.
@@ -72,6 +72,7 @@ brief note about how it affected the analysis. Label the source as restricted,
 secondary, or low-confidence when appropriate.
 
 Restricted materials should default to `private/` or transient local storage.
+The data-emission entrypoint enforces the checkout's private output boundary for broker and unverified vendor-market sources, including derived results that depend on them. Mixed-source bundles inherit the most restrictive storage and redistribution posture. A private path is not evidence of a data license, and private or derived output must not be automatically published.
 Tracked cases may include only compliant metadata, short effect notes and
 derived claims that the license permits.
 

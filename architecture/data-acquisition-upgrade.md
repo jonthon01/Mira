@@ -5,6 +5,18 @@
 - scope: the executable substrate beneath Mira's data contract (sources, routing gates, ingestion, evidence, calculation ledger)
 - non_goal: redesigning the data model. The model is already strong; this fills the empty execution slots it already names.
 
+## R12 operational supersession
+
+This blueprint documents historical implementation and tests. The current R12
+source boundary in [live-data-source-policy.md](../data/live-data-source-policy.md)
+supersedes historical Yahoo and other restricted-aggregator acquisition paths.
+Yahoo parsing is fixture-only/permission-bound and cannot be newly persisted
+without verified entitlement. The active market_price route requires the
+authorized provider, technical has no automatic Yahoo fallback, and screening
+keeps price-dependent criteria as source_gap until a separately authorized
+price adapter is wired. The historical PASS entries below are not fresh data or
+licensing approval.
+
 ## 0. Positioning (lite + supplementary — not a data vendor)
 
 This is a **lite-level** fetch / process / analyse layer built on **free public

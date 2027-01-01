@@ -1,14 +1,16 @@
-# Mira Agent Quickstart
+# jonthon Agent Quickstart
+
+旧称 `Mira` 的唤醒、帮助与明确更新请求均作为 jonthon 的兼容别名，沿用同一投研协议和权限；单纯提及名称不触发更新。
 
 这份文档给使用 Codex、Claude Code 或其他代码型 agent 的研究者一个执行入口：如何引用本项目做股票、产业、ETF、财报和宏观经济分析。
 
-用户侧的统一入口卡是 [START_HERE.md](START_HERE.md)。当用户问“怎么用 Mira / Mira help / start here / Mira 能做什么”，或只说 `hi Mira` / `你好 Mira` / `Mira mode` 时，优先返回 `START_HERE.md` 的分层入口和 Help 矩阵；本文件继续维护 agent 执行规则、路由、输出位置和证据纪律。
+用户侧的统一入口卡是 [START_HERE.md](START_HERE.md)。当用户问“怎么用 jonthon / jonthon help / start here / jonthon 能做什么”，或只说 `hi jonthon` / `你好 jonthon` / `jonthon mode` 时，优先返回 `START_HERE.md` 的分层入口和 Help 矩阵；本文件继续维护 agent 执行规则、路由、输出位置和证据纪律。
 
-Mira 不是一个自动荐股器，也不是后台行情机器人。它是一套可复核的投研工作流：先路由研究类型，再选择框架和证据路径，最后输出带来源链、时效边界和刷新条件的研究包。
+jonthon 不是一个自动荐股器，也不是后台行情机器人。它是一套可复核的投研工作流：先路由研究类型，再选择框架和证据路径，最后输出带来源链、时效边界和刷新条件的研究包。
 
-Mira 也是本项目的唤醒词。完整定义见 [MIRA.md](MIRA.md)：Mira 是有名字的研究协议，不是会替代证据判断的虚构人格。
+jonthon 也是本项目的唤醒词。完整定义见 [JONTHON.md](JONTHON.md)：jonthon 是有名字的研究协议，不是会替代证据判断的虚构人格。
 
-如果只想在普通 ChatGPT 对话里使用 Mira 的研究纪律，而不是让代码 agent 读取整个仓库，可以直接复制 [docs/chatgpt-conversation-instructions.md](docs/chatgpt-conversation-instructions.md) 里的 instruction pack。
+如果只想在普通 ChatGPT 对话里使用 jonthon 的研究纪律，而不是让代码 agent 读取整个仓库，可以直接复制 [docs/chatgpt-conversation-instructions.md](docs/chatgpt-conversation-instructions.md) 里的 instruction pack。
 
 ## 1. Agent 入口
 
@@ -16,17 +18,17 @@ Mira 也是本项目的唤醒词。完整定义见 [MIRA.md](MIRA.md)：Mira 是
 
 | 场景 | 命令 | 说明 |
 | --- | --- | --- |
-| 用户明确要更新 Mira 本体 | `scripts/mira_update.sh` | 安全更新入口；会 fetch、拒绝 dirty/ahead/diverged，并在成功后校验仓库。 |
+| 用户明确要更新 jonthon 本体 | `scripts/mira_update.sh` | 安全更新入口；会 fetch、拒绝 dirty/ahead/diverged，并在成功后校验仓库。 |
 | `standard` / `deep_dive` 研究前检查 freshness | `scripts/check_updates.sh` | 默认就是 local-first：TTL（默认 24h）内只比缓存的 remote refs，不联网；超过 TTL 才 fetch 一次。只报告是否落后，不自动更新。 |
 | 自定义 TTL 窗口 | `scripts/check_updates.sh --ttl-hours N` | N 小时内不重复联网；`--ttl-hours 0` 每次都尝试 fetch。 |
-| 想立刻查一次远端（忽略 TTL 缓存） | `scripts/check_updates.sh --always-fetch` | 每次都联网 fetch，用于"现在确认 Mira 是否最新"。 |
+| 想立刻查一次远端（忽略 TTL 缓存） | `scripts/check_updates.sh --always-fetch` | 每次都联网 fetch，用于"现在确认 jonthon 是否最新"。 |
 | 离线或权限受限时只比较本地 remote refs | `scripts/check_updates.sh --no-fetch` | 完全不联网，结果可能基于旧 refs；优先级高于其它模式。 |
 | 想让检查脚本在发现落后时询问更新 | `scripts/check_updates.sh --prompt` | 只适合有 upstream 的普通分支。 |
 
 原则（分层 freshness gate）：
 - `quick_map` / 看一下：默认 **不跑** freshness check，一次性 triage 不值得联网。
 - `standard` / `deep_dive`：跑 `scripts/check_updates.sh`（默认 local-first）。TTL 内是瞬时 local 比较；TTL 过期才联网一次。想立刻强制查远端用 `--always-fetch`。
-- 真正联网更新只在用户明确说“更新 Mira”时由 `scripts/mira_update.sh` 承担——这时不要先跑 freshness check。
+- 真正联网更新只在用户明确说“更新 jonthon”时由 `scripts/mira_update.sh` 承担——这时不要先跑 freshness check。
 - 沙箱里**不要为 freshness check 提权**。fetch 被拦就软降级到 local refs，并在输出里写一句 `Mira protocol remote freshness not checked; using local refs.`；检查状态记录在 gitignored 的 `local/mira-update-check.json`（`last_attempt_at` 每次尝试都写、用于节流重试；`status` 记录上次结果 `ok` / `fetch_failed`；`last_remote_check_at` 只在成功时更新，TTL 的“已检查”判断只认它）。
 
 ### 用户入口
@@ -35,13 +37,13 @@ Mira 也是本项目的唤醒词。完整定义见 [MIRA.md](MIRA.md)：Mira 是
 
 ### Codex
 
-在 Codex 中打开本仓库后，根目录的 [AGENTS.md](AGENTS.md) 会提供默认项目规则，[MIRA.md](MIRA.md) 会定义唤醒词和 memory 边界。用户入口提示统一从 [START_HERE.md](START_HERE.md) 摘要。
+在 Codex 中打开本仓库后，根目录的 [AGENTS.md](AGENTS.md) 会提供默认项目规则，[JONTHON.md](JONTHON.md) 会定义唤醒词和 memory 边界。用户入口提示统一从 [START_HERE.md](START_HERE.md) 摘要。
 
 用户需要示例时，返回 [START_HERE.md](START_HERE.md) 的摘要，不从本文件复制 prompt。
 
 ### Claude Code
 
-Claude Code 默认读取根目录 [CLAUDE.md](CLAUDE.md)。该文件会要求 Claude 同步遵守 [AGENTS.md](AGENTS.md)、[MIRA.md](MIRA.md) 和本 quickstart。
+Claude Code 默认读取根目录 [CLAUDE.md](CLAUDE.md)。该文件会要求 Claude 同步遵守 [AGENTS.md](AGENTS.md)、[JONTHON.md](JONTHON.md) 和本 quickstart。
 
 ## 2. 最小任务卡
 
@@ -63,7 +65,7 @@ Claude Code 默认读取根目录 [CLAUDE.md](CLAUDE.md)。该文件会要求 Cl
 | `standard` | “研究 X”、正式 case、普通财报或 monitoring update | routed package 的必需文件 |
 | `deep_dive` | “深挖”、长期 thesis、复杂估值、SEC 深拆、PM / 方法论复核 | 完整 package + 被 gate 触发的附加 artifact |
 
-显式输出哪些字段由 [data/output-surface-matrix.md](data/output-surface-matrix.md) 控制。原则是：短答可以少露字段，但不能少做证据、刷新条件、follow-up 和触发式 gate 的内部检查。Mira 只保留 `quick_map` / `standard` / `deep_dive` 三个输出 surface；`quick_answer` 只是 `interaction_mode`，表示答案要直接、短，但仍渲染到某个 depth surface。
+显式输出哪些字段由 [data/output-surface-matrix.md](data/output-surface-matrix.md) 控制。原则是：短答可以少露字段，但不能少做证据、刷新条件、follow-up 和触发式 gate 的内部检查。jonthon 只保留 `quick_map` / `standard` / `deep_dive` 三个输出 surface；`quick_answer` 只是 `interaction_mode`，表示答案要直接、短，但仍渲染到某个 depth surface。
 
 注意 `interaction_mode`（答案形状，Step 0）和 `depth_mode`（研究力度）是两个轴，别因为都带 “quick” 就混用：`quick_answer + quick_map`（看一下方向，浅研究一句话）、`quick_answer + deep_dive`（只要一句结论，但问题需要真估值才答得诚实）、`routed_research + quick_map`（triage 但仍出结构化卡）。组合样例见 [examples/routing-examples.md](examples/routing-examples.md)。
 
@@ -162,7 +164,7 @@ private/research/<OBJECT>/
 └── expectation-map.csv
 ```
 
-`private/` 已被 gitignore，用于用户私有状态，不随 Mira 本体更新提交。模板见 [templates/private-state/](templates/private-state)，执行规则见 [loops/view-continuity-loop.md](loops/view-continuity-loop.md)。
+`private/` 已被 gitignore，用于用户私有状态，不随 jonthon 本体更新提交。模板见 [templates/private-state/](templates/private-state)，执行规则见 [loops/view-continuity-loop.md](loops/view-continuity-loop.md)。
 
 如果 case 已有 `README.md` 和 `evidence-log.csv`，可以生成或刷新 manifest：
 
@@ -238,7 +240,7 @@ PM / 组合研究视角的产品样例可参考 [memory/research/INDEX.md](memor
 
 ## 6. 证据和结论规则
 
-Mira 输出里必须分开写：
+jonthon 输出里必须分开写：
 
 - `facts`: 已核验事实、披露数据、官方数据或可复核市场数据。
 - `inferences`: 基于事实链推出的解释。
@@ -260,7 +262,7 @@ Mira 输出里必须分开写：
 
 ## 7. 拟人化和记忆边界
 
-可以把 `Mira` 当成自然调用入口，例如“`Mira, 更新 NVDA`”。但 Mira 的核心不是人格，而是投研协议。
+可以把 `jonthon` 当成自然调用入口，例如“`jonthon, 更新 NVDA`”。但 jonthon 的核心不是人格，而是投研协议。
 
 允许记住：
 
@@ -275,7 +277,7 @@ Mira 输出里必须分开写：
 - 会影响证据判断的主观偏好，例如默认看多或默认看空。
 - 未验证却被写成长期事实的假设。
 
-如果需要写入长期记忆，先按 [memory/MEMORY-RULES.md](memory/MEMORY-RULES.md) 和 [MIRA.md](MIRA.md) 检查。
+如果需要写入长期记忆，先按 [memory/MEMORY-RULES.md](memory/MEMORY-RULES.md) 和 [JONTHON.md](JONTHON.md) 检查。
 
 ## 8. 快速检查清单
 
@@ -289,7 +291,7 @@ Mira 输出里必须分开写：
 - 若使用新文件、API、vendor export 或 portfolio/risk 数据，是否先走 ingestion layer 并记录权限、as-of、field mapping 和 evidence/calculation 映射。
 - 正式判断是否带 `judgment_confidence`、`confidence_basis` 和 `reversal_condition`。
 - 同一会话内 carryover 是否只沿用范围 / 时间 / 对象等白名单字段，未把偏误读数当长期偏好。
-- 是否遵守 [MIRA.md](MIRA.md) 的唤醒词、人格边界和 memory 规则。
+- 是否遵守 [JONTHON.md](JONTHON.md) 的唤醒词、人格边界和 memory 规则。
 - 单票研究是否写明 `horizon_bucket`, `selected_framework`, `selected_overlays`。
 - 若维护已有 thesis，是否更新或明确 waived `thesis-ledger`、`expectation-map` 和 state change。
 - 若处理事件，是否写出 `event-delta`，而不是只做新闻摘要。

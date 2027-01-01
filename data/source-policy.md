@@ -93,8 +93,8 @@
   具体 freshness、cross-check 和降级规则见 [live-data-source-policy.md](live-data-source-policy.md)。
 - `public_api` 用于 SEC、FRED、BLS、BEA 等公开 JSON/API 页面入口；只在具体研究需要时请求。
 - `free_with_key` 表示免费但需要申请 API key、注册账号或遵守明确限流。
-- Yahoo Finance、StockAnalysis、MacroTrends、Stooq 等市场数据源默认是 `L5`，用于价格、估值、量价、快照和交叉核验。
-- Yahoo Finance 的新闻、分析师预期和 profile 不是原始披露：新闻必须追到原始媒体或公告；分析师预期只用于共识、修正和情绪；profile 只用于快速定位业务描述。
+- Yahoo Finance、Google Finance、StockAnalysis、MacroTrends、Finviz、Stooq 的历史证据层级仍保留，但 R12 禁止自动获取及无授权新增存储；source_registry 的 manual/manual_attach 仅标识历史或用户合法提供的材料，不授权 agent 浏览或采集。许可状态须另行核验，缺授权替代时 source_gap。
+- 历史 Yahoo Finance 材料中的新闻、分析师预期和 profile 不是原始披露：新闻必须追到原始媒体或公告；分析师预期只用于共识、修正和情绪；profile 只用于快速定位业务描述。
 - SEC EDGAR、公司 IR、监管和官方统计仍优先于聚合站。若 Yahoo/StockAnalysis 与 SEC 或公司披露冲突，以原始披露为准。
 - 可复用 target 模板可进入 `source-registry.csv`，但正式案例必须写明具体 ticker、CIK、series id、读取日期和数据时点。
 

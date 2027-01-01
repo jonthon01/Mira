@@ -1,22 +1,24 @@
-# Mira
+# jonthon
+
+旧称 `Mira` 的唤醒、帮助与明确更新请求均作为 jonthon 的兼容别名，沿用同一投研协议和权限；单纯提及名称不触发更新。
 
 [English](README.md) | [中文](README.zh.md)
 
 面向 AI agent 的投资研究系统，用于生成可追溯、可复核、可持续刷新的 investment thesis。
 
-Mira 是一个面向 AI agent 和研究使用者的 AI 投资研究系统。它的目标不是生成一份孤立的股票报告，也不是把一次问答包装成研究结论，而是把多源材料组织成可追溯、可复核、可持续更新的投资判断。
+jonthon 是一个面向 AI agent 和研究使用者的 AI 投资研究系统。它的目标不是生成一份孤立的股票报告，也不是把一次问答包装成研究结论，而是把多源材料组织成可追溯、可复核、可持续更新的投资判断。
 
-Mira 关注的是 investment thesis：这个判断基于什么证据、在什么时间点成立、哪些变量会证伪它、后续应该如何监控。
+jonthon 关注的是 investment thesis：这个判断基于什么证据、在什么时间点成立、哪些变量会证伪它、后续应该如何监控。
 
 ## 协作模型
 
-Mira 基于三方分工：
+jonthon 基于三方分工：
 
 - 人类负责目的、问题定义、约束、风险预算、最终判断和任何现实行动。
 - AI 模型负责扩展认知带宽，包括阅读、摘要、比较、claim 提取、假设生成和分析草拟。
-- Mira 负责把模型输出约束成有证据链、可刷新、可反驳的研究流程。
+- jonthon 负责把模型输出约束成有证据链、可刷新、可反驳的研究流程。
 
-模型输出本身不是证据。Mira 的作用是把有用的模型工作转成有来源支撑的 claim、显式不确定性、刷新条件和研究动作，并且始终把这些研究动作和交易或组合指令分开。
+模型输出本身不是证据。jonthon 的作用是把有用的模型工作转成有来源支撑的 claim、显式不确定性、刷新条件和研究动作，并且始终把这些研究动作和交易或组合指令分开。
 
 ## Disclaimer
 
@@ -26,16 +28,16 @@ Mira 基于三方分工：
 
 如果你只是想开始使用，先看 [START_HERE.md](START_HERE.md)。它是统一的用户入口卡，包含从一句话启动到完整任务卡、help 类型矩阵和使用边界。
 
-如果你在 agent 里只说 `hi Mira`、`你好 Mira`、`Mira mode`，或问“怎么用 Mira”，默认应该先看到 `START_HERE.md` 的摘要；如果第一句话已经是具体研究任务，agent 应直接路由任务，不用打断式 onboarding。
+如果你在 agent 里只说 `hi jonthon`、`你好 jonthon`、`jonthon mode`，或问“怎么用 jonthon”，默认应该先看到 `START_HERE.md` 的摘要；如果第一句话已经是具体研究任务，agent 应直接路由任务，不用打断式 onboarding。
 
-如果你使用的是非 Codex / 非 Claude Code 产品，或不确定该产品是否会加载本仓库规则，使用 [docs/chatgpt-conversation-instructions.md](docs/chatgpt-conversation-instructions.md)。它是紧凑、自包含的入口门槛：让 agent 留在 Mira Mode、而不是按普通助手回答；当产品无法读取本地仓库文件时，可直接整段粘贴。
+如果你使用的是非 Codex / 非 Claude Code 产品，或不确定该产品是否会加载本仓库规则，使用 [docs/chatgpt-conversation-instructions.md](docs/chatgpt-conversation-instructions.md)。它是紧凑、自包含的入口门槛：让 agent 留在 jonthon Mode、而不是按普通助手回答；当产品无法读取本地仓库文件时，可直接整段粘贴。
 
 如果你想用 Codex、Claude Code 或其他代码型 agent 直接引用本项目，主要文档是：
 
 | 需求 | 文档 |
 | --- | --- |
 | 用户入口、分层 prompt 和 help 矩阵 | [START_HERE.md](START_HERE.md) |
-| 唤醒词、身份边界和 memory contract | [MIRA.md](MIRA.md) |
+| 唤醒词、身份边界和 memory contract | [JONTHON.md](JONTHON.md) |
 | 一屏版 agent lazy-loading contract | [OPERATING_CONTRACT.md](OPERATING_CONTRACT.md) |
 | Agent 执行 quickstart、路由和输出位置 | [AGENT_QUICKSTART.md](AGENT_QUICKSTART.md) |
 | 最低入口门槛 / 可粘贴指令（非 Codex/Claude 或不确定是否加载规则） | [docs/chatgpt-conversation-instructions.md](docs/chatgpt-conversation-instructions.md) |
@@ -46,7 +48,7 @@ Mira 基于三方分工：
 
 | 意图 | 命令 |
 | --- | --- |
-| 用户明确要求更新 Mira 本体 | `scripts/mira_update.sh` |
+| 用户明确要求更新 jonthon 本体 | `scripts/mira_update.sh` |
 | `standard`/`deep_dive` 研究前检查 freshness | `scripts/check_updates.sh` |
 
 `scripts/mira_update.sh` 是安全更新入口：会 fetch、拒绝 dirty/ahead/diverged
@@ -57,7 +59,7 @@ worktree、只做 fast-forward，并在成功更新后默认运行仓库校验�
 
 最小工作流：
 
-1. 如果用户明确要更新 Mira 本体，运行 `scripts/mira_update.sh`。
+1. 如果用户明确要更新 jonthon 本体，运行 `scripts/mira_update.sh`。
 2. 否则，`standard`/`deep_dive` 研究前用 `scripts/check_updates.sh` 检查 remote freshness（默认 local-first，24h remote TTL；`quick_map` 跳过；想立刻强制查远端加 `--always-fetch`）。fetch 被拦就降级到缓存的 local refs，不为 freshness check 提权。
 3. 读 [OPERATING_CONTRACT.md](OPERATING_CONTRACT.md)，按 lazy-loading map 只加载必要文件。
 4. 正式分析前先运行 [loops/analysis-routing.md](loops/analysis-routing.md)。
@@ -67,9 +69,9 @@ worktree、只做 fast-forward，并在成功更新后默认运行仓库校验�
 
 更多 prompt 类型见 [START_HERE.md](START_HERE.md) 的 Help 矩阵。
 
-## Mira 能做什么
+## jonthon 能做什么
 
-Mira 支持：
+jonthon 支持：
 
 - 首次覆盖或重建股票、产业、ETF、宏观变量或市场主题的 thesis
 - 对已有 thesis 做增量监控，区分普通更新和改变 thesis 的证据
@@ -82,14 +84,14 @@ Mira 支持：
 - 在用户提供持仓、权重、mandate 或风险约束后，做 position / portfolio review
 - 对研究方法做 trial、adopted、retired 等方法论状态管理
 
-Mira 不是交易机器人、行情后台程序或自动组合管理器。
+jonthon 不是交易机器人、行情后台程序或自动组合管理器。
 
 ## 核心概念
 
 | 概念 | 含义 | 细节 |
 | --- | --- | --- |
 | `research package` | 正式研究对象的标准 memo、evidence log 和 case notes。 | [docs/research-artifacts.md](docs/research-artifacts.md) |
-| `ingestion layer` | 将公开 API、用户文件、vendor 数据和组合导出纳入 Mira，同时保留来源、授权、证据和计算边界。 | [data/ingestion-layer.md](data/ingestion-layer.md) |
+| `ingestion layer` | 将公开 API、用户文件、vendor 数据和组合导出纳入 jonthon，同时保留来源、授权、证据和计算边界。 | [data/ingestion-layer.md](data/ingestion-layer.md) |
 | `evidence log` | 为结论和关键观察保留 claim-level source trail。 | [data/evidence-log-schema.md](data/evidence-log-schema.md) |
 | `thesis system` | 从 source 到 claim、expectation、thesis、event delta、decision log 和 postmortem 的持续链路。 | [architecture/thesis-system.md](architecture/thesis-system.md) |
 | `refresh boundary` | `stale_after`、`must_refresh_if` 或等价条件，用于标记旧结论何时不再安全复用。 | [data/time-policy.md](data/time-policy.md) |
@@ -126,7 +128,7 @@ Mira 不是交易机器人、行情后台程序或自动组合管理器。
 | 最低入口门槛和可粘贴指令 | [docs/chatgpt-conversation-instructions.md](docs/chatgpt-conversation-instructions.md) |
 | Agent contract 和 lazy loading | [OPERATING_CONTRACT.md](OPERATING_CONTRACT.md) |
 | Agent 执行 quickstart 和输出位置 | [AGENT_QUICKSTART.md](AGENT_QUICKSTART.md) |
-| 唤醒词和 memory boundary | [MIRA.md](MIRA.md) |
+| 唤醒词和 memory boundary | [JONTHON.md](JONTHON.md) |
 | 研究产物和 validation | [docs/research-artifacts.md](docs/research-artifacts.md) |
 | 模块、loops、skills、cases 和 roadmap | [docs/module-map.md](docs/module-map.md) |
 | 来源和 claim 协议 | [data/](data/) |
@@ -167,7 +169,7 @@ python3 scripts/validate_sec_filing_package.py path/to/sec-filing-package-dir
 
 ## 项目边界
 
-Mira 是研究协议，不是 adviser、交易执行器或自动化数据平台。
+jonthon 是研究协议，不是 adviser、交易执行器或自动化数据平台。
 
 - 不生成自主交易或订单。
 - 没有用户提供的持仓、权重、mandate 和风险预算时，不输出 position-size 或 portfolio-construction 结论。
