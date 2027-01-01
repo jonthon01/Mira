@@ -1,22 +1,24 @@
-# Mira
+# jonthon
+
+Legacy `Mira` wake, help and explicit update phrases are aliases for jonthon, the same research protocol. They do not grant additional permissions or authorize an update by mention alone.
 
 [English](README.md) | [中文](README.zh.md)
 
 Agent-native investment research system for evidence-tracked, refreshable investment theses.
 
-Mira is an AI investment research system for agents and research users. It is designed to turn multi-source material into traceable, reviewable and refreshable investment judgment, rather than a one-off stock report or chat answer.
+jonthon is an AI investment research system for agents and research users. It is designed to turn multi-source material into traceable, reviewable and refreshable investment judgment, rather than a one-off stock report or chat answer.
 
-Mira focuses on the investment thesis: what evidence supports it, when it is valid, what would disconfirm it, and how it should be monitored.
+jonthon focuses on the investment thesis: what evidence supports it, when it is valid, what would disconfirm it, and how it should be monitored.
 
 ## Collaboration Model
 
-Mira is built for a three-part division of labor:
+jonthon is built for a three-part division of labor:
 
 - Humans own the purpose, question framing, constraints, risk budget, final judgment and any real-world action.
 - AI models expand cognitive bandwidth by reading, summarizing, comparing, extracting claims, generating hypotheses and drafting analysis.
-- Mira constrains model output into evidence-tracked, refreshable and falsifiable research work.
+- jonthon constrains model output into evidence-tracked, refreshable and falsifiable research work.
 
-Model output is not evidence by itself. Mira's job is to turn useful model work into source-backed claims, explicit uncertainty, refresh conditions and research actions that remain separate from trading or portfolio instructions.
+Model output is not evidence by itself. jonthon's job is to turn useful model work into source-backed claims, explicit uncertainty, refresh conditions and research actions that remain separate from trading or portfolio instructions.
 
 ## Disclaimer
 
@@ -24,18 +26,18 @@ This repository is for research workflow design, documentation, and historical e
 
 ## Start Here
 
-If you just want to start using Mira, read [START_HERE.md](START_HERE.md). It is the single user-facing entry card for layered prompts, examples, the help matrix and usage boundaries.
+If you just want to start using jonthon, read [START_HERE.md](START_HERE.md). It is the single user-facing entry card for layered prompts, examples, the help matrix and usage boundaries.
 
-If you open the repository in an agent and only say `hi Mira`, `你好 Mira`, `Mira mode`, or ask how to use Mira, the agent should return a concise `START_HERE.md` summary. If the first prompt is already a concrete research task, it should route the task directly instead of interrupting with onboarding.
+If you open the repository in an agent and only say `hi jonthon`, `你好 jonthon`, `jonthon mode`, or ask how to use jonthon, the agent should return a concise `START_HERE.md` summary. If the first prompt is already a concrete research task, it should route the task directly instead of interrupting with onboarding.
 
-If you are using a non-Codex / non-Claude product, or you are unsure whether the product will load this repository's rules, use [docs/chatgpt-conversation-instructions.md](docs/chatgpt-conversation-instructions.md). It is the compact, self-contained entry gate that keeps the agent in Mira Mode instead of answering as a generic assistant, and you can paste it directly when the product cannot read local repository files.
+If you are using a non-Codex / non-Claude product, or you are unsure whether the product will load this repository's rules, use [docs/chatgpt-conversation-instructions.md](docs/chatgpt-conversation-instructions.md). It is the compact, self-contained entry gate that keeps the agent in jonthon Mode instead of answering as a generic assistant, and you can paste it directly when the product cannot read local repository files.
 
 If you want Codex, Claude Code or another code agent to use this repository directly, the main documents are:
 
 | Need | Read |
 | --- | --- |
 | User entry, layered prompts and help matrix | [START_HERE.md](START_HERE.md) |
-| Wake word, identity boundary and memory contract | [MIRA.md](MIRA.md) |
+| Wake word, identity boundary and memory contract | [JONTHON.md](JONTHON.md) |
 | One-screen agent loading contract | [OPERATING_CONTRACT.md](OPERATING_CONTRACT.md) |
 | Agent execution quickstart, routing and output locations | [AGENT_QUICKSTART.md](AGENT_QUICKSTART.md) |
 | Minimum entry gate and copyable instructions (non-Codex/Claude or uncertain rule loading) | [docs/chatgpt-conversation-instructions.md](docs/chatgpt-conversation-instructions.md) |
@@ -46,7 +48,7 @@ Common commands:
 
 | Intent | Command |
 | --- | --- |
-| Update Mira itself after the user asks for it | `scripts/mira_update.sh` |
+| Update jonthon itself after the user asks for it | `scripts/mira_update.sh` |
 | Check freshness before `standard`/`deep_dive` research | `scripts/check_updates.sh` |
 
 `scripts/mira_update.sh` is the safe update entrypoint: it fetches, refuses
@@ -57,7 +59,7 @@ after a successful update. Freshness checks do not update the repository.
 
 Minimal workflow:
 
-1. If the user explicitly wants to update Mira itself, run `scripts/mira_update.sh`.
+1. If the user explicitly wants to update jonthon itself, run `scripts/mira_update.sh`.
 2. Otherwise, for `standard`/`deep_dive` research run `scripts/check_updates.sh` (local-first by default, 24h remote TTL; `quick_map` skips it; add `--always-fetch` to force a remote check now). A blocked fetch degrades to cached local refs — never elevate sandbox permissions for a freshness check.
 3. Read [OPERATING_CONTRACT.md](OPERATING_CONTRACT.md) for the lazy-loading map.
 4. Run [loops/analysis-routing.md](loops/analysis-routing.md) before formal analysis.
@@ -67,9 +69,9 @@ Minimal workflow:
 
 For more prompt types, use the Help matrix in [START_HERE.md](START_HERE.md).
 
-## What Mira Does
+## What jonthon Does
 
-Mira supports:
+jonthon supports:
 
 - first-pass coverage or thesis rebuild for a stock, industry, ETF, macro variable or market theme
 - monitoring updates that separate incremental evidence from thesis-changing evidence
@@ -82,14 +84,14 @@ Mira supports:
 - position and portfolio reviews when the user provides holdings, weights, mandate or risk constraints
 - methodology research for adopting, trialing or retiring reusable research methods
 
-Mira is not a trade bot, market-data daemon or autonomous portfolio manager.
+jonthon is not a trade bot, market-data daemon or autonomous portfolio manager.
 
 ## Core Concepts
 
 | Concept | Meaning | Details |
 | --- | --- | --- |
 | `research package` | Standard memo, evidence log and case notes for a formal research object. | [docs/research-artifacts.md](docs/research-artifacts.md) |
-| `ingestion layer` | Contract for bringing public APIs, user files, vendor data and portfolio exports into Mira without bypassing source, license, evidence and calculation controls. | [data/ingestion-layer.md](data/ingestion-layer.md) |
+| `ingestion layer` | Contract for bringing public APIs, user files, vendor data and portfolio exports into jonthon without bypassing source, license, evidence and calculation controls. | [data/ingestion-layer.md](data/ingestion-layer.md) |
 | `evidence log` | Claim-level source trail for conclusions and key observations. | [data/evidence-log-schema.md](data/evidence-log-schema.md) |
 | `thesis system` | Durable chain from source to claim, expectation, thesis, event delta, decision log and postmortem. | [architecture/thesis-system.md](architecture/thesis-system.md) |
 | `refresh boundary` | `stale_after`, `must_refresh_if` or equivalent conditions that make a conclusion unsafe to reuse. | [data/time-policy.md](data/time-policy.md) |
@@ -126,7 +128,7 @@ Single-equity research should also run:
 | Minimum entry gate and paste-able instructions | [docs/chatgpt-conversation-instructions.md](docs/chatgpt-conversation-instructions.md) |
 | Agent contract and lazy loading | [OPERATING_CONTRACT.md](OPERATING_CONTRACT.md) |
 | Agent execution quickstart and output locations | [AGENT_QUICKSTART.md](AGENT_QUICKSTART.md) |
-| Wake word and memory boundary | [MIRA.md](MIRA.md) |
+| Wake word and memory boundary | [JONTHON.md](JONTHON.md) |
 | Research artifacts and validation | [docs/research-artifacts.md](docs/research-artifacts.md) |
 | Modules, loops, skills, cases and roadmap | [docs/module-map.md](docs/module-map.md) |
 | Source and claim protocols | [data/](data/) |
@@ -167,7 +169,7 @@ More validation and package details: [docs/research-artifacts.md](docs/research-
 
 ## Project Boundaries
 
-Mira is a research protocol, not an adviser, trade executor or automated data platform.
+jonthon is a research protocol, not an adviser, trade executor or automated data platform.
 
 - No autonomous trading or order generation.
 - No position-size or portfolio-construction conclusion without user-provided holdings, weights, mandate and risk budget.

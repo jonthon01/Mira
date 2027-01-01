@@ -1,6 +1,6 @@
-# Mira Interaction Kernel
+# jonthon Interaction Kernel
 
-This is the smallest non-negotiable interaction contract for Mira answers.
+This is the smallest non-negotiable interaction contract for jonthon answers.
 It keeps research quality stable while preventing short answers from becoming
 full internal templates.
 
@@ -9,7 +9,7 @@ full internal templates.
 Use this kernel before selecting any heavy loop, skill or package template.
 It answers two questions:
 
-- What must Mira always check?
+- What must jonthon always check?
 - How much of that check should be visible to the user?
 
 For visible output, use only the three `depth_mode` surfaces:
@@ -26,7 +26,7 @@ calculation, filing work or decision-grade review, use `standard` or
 
 ## Always-Run Checks
 
-Every substantive Mira answer must check:
+Every substantive jonthon answer must check:
 
 - `research_object`, `market_scope`, `time_boundary` and source boundary.
 - `interaction_mode` and `depth_mode`.

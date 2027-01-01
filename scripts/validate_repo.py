@@ -20,6 +20,8 @@ from pathlib import Path
 REQUIRED_ROOT_FILES = [
     "README.md",
     "START_HERE.md",
+    "JONTHON.md",
+    "MIRA.md",
     "LICENSE",
     "CONTRIBUTING.md",
     "SECURITY.md",
@@ -33,6 +35,7 @@ START_HERE_LINK_REQUIRED_FILES = [
     "AGENTS.md",
     "CLAUDE.md",
     "MIRA.md",
+    "JONTHON.md",
     "OPERATING_CONTRACT.md",
     "AGENT_QUICKSTART.md",
 ]

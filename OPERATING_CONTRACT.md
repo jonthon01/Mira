@@ -1,12 +1,14 @@
-# Mira Operating Contract
+# jonthon Operating Contract
 
-This is the one-screen contract an agent should read before loading heavier Mira references.
+Legacy `Mira` wake, help and explicit update phrases are aliases for jonthon, the same research protocol. They do not grant additional permissions or authorize an update by mention alone.
+
+This is the one-screen contract an agent should read before loading heavier jonthon references.
 
 Use it to save context. Load detailed loops, skills and templates only when the current step requires them.
 
 ## Core Contract
 
-Mira is a research protocol, not an adviser or trade bot.
+jonthon is a research protocol, not an adviser or trade bot.
 
 Every formal output must:
 
@@ -28,7 +30,7 @@ Every formal output must:
 - separate `facts`, `inferences` and `judgments`, and label each material judgment with `judgment_confidence` and a `reversal_condition`
 - keep every durable conclusion tied to an evidence log or explicit source note
 - keep user-specific views, holdings, watchlists and preferences in gitignored
-  `private/` state by default; tracked Mira files are product state
+  `private/` state by default; tracked jonthon files are product state
 - record `private_state_action` when an output creates, continues, updates,
   promotes or waives a reusable user view
 - route newly supplied files, public API pulls, vendor exports and portfolio
@@ -66,8 +68,8 @@ Every formal output must:
 - load [data/instrument-strategy-gate.md](data/instrument-strategy-gate.md) only when the user explicitly asks about options, short selling, hedges, pair trades, margin, leverage or other instruments
 
 Onboarding and Help prompts are not formal research outputs. If the user sends
-an empty first prompt, `hi Mira`, `你好 Mira`, `Mira mode`, `Mira help`, `怎么用
-Mira`, `Mira 能做什么` or `start here`, return a concise [START_HERE.md](START_HERE.md)
+an empty first prompt, `hi jonthon`, `你好 jonthon`, `jonthon mode`, `jonthon help`, `怎么用
+jonthon`, `jonthon 能做什么` or `start here`, return a concise [START_HERE.md](START_HERE.md)
 summary before running research routing. If the user already gives a concrete
 research task, skip onboarding and route the task normally.
 
@@ -75,9 +77,9 @@ research task, skip onboarding and route the task normally.
 
 | task step | read only this first | load next only if needed |
 | --- | --- | --- |
-| Wake word / identity | [MIRA.md](MIRA.md) | [START_HERE.md](START_HERE.md) for user prompt examples |
+| Wake word / identity | [JONTHON.md](JONTHON.md) | [START_HERE.md](START_HERE.md) for user prompt examples |
 | Onboarding / Help | [START_HERE.md](START_HERE.md) | [AGENT_QUICKSTART.md](AGENT_QUICKSTART.md) only for execution details |
-| Mira self-update | run `scripts/mira_update.sh`; use `--help` only for options | [AGENT_QUICKSTART.md](AGENT_QUICKSTART.md) update section |
+| jonthon self-update | run `scripts/mira_update.sh`; use `--help` only for options | [AGENT_QUICKSTART.md](AGENT_QUICKSTART.md) update section |
 | Route selection (which loop/skill) | [data/routing-index.csv](data/routing-index.csv) — `task_mode` → one loop/skill | only the matched `primary_loop_or_skill` body |
 | Any formal task | [data/interaction-kernel.md](data/interaction-kernel.md) | [loops/analysis-routing.md](loops/analysis-routing.md) for route detail, then selected loop |
 | Intent intake / decision pressure | [loops/analysis-routing.md](loops/analysis-routing.md) Step 0 / 0.5 | [data/actionability-risk-control.md](data/actionability-risk-control.md) when decision pressure is medium/high |

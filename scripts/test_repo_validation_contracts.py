@@ -234,7 +234,7 @@ def test_generated_manifest_classifies_earnings_and_calculation_artifacts(tmp: P
 
 def standalone_instruction_pack_errors(doc: str) -> dict[str, list[str]]:
     """Check the pasteable pack; this is syntax/polarity lint, not semantic proof."""
-    section = doc.split("## Copyable Mira Instruction Pack", 1)
+    section = doc.split("## Copyable jonthon Instruction Pack", 1)
     if len(section) != 2:
         raise SystemExit("FAIL: standalone instruction pack heading missing")
     match = re.match(r"\s*```text\n(.*?)\n```", section[1], re.DOTALL)
@@ -303,7 +303,25 @@ def test_standalone_instruction_pack_order_polarity() -> None:
     print("ok standalone order polarity: 3 harmful mutations rejected")
 
 
+def test_jonthon_brand_contract() -> None:
+    canonical = ROOT / "JONTHON.md"
+    assert canonical.is_file(), "canonical jonthon contract missing"
+    charter = canonical.read_text(encoding="utf-8")
+    legacy = (ROOT / "MIRA.md").read_text(encoding="utf-8")
+    assert charter.startswith("# jonthon Identity And Memory Contract")
+    assert "Legacy `Mira`" in charter and "same research protocol" in charter
+    assert "[JONTHON.md](JONTHON.md)" in legacy and "[START_HERE.md](START_HERE.md)" in legacy
+    for path in ("README.md", "README.zh.md", "START_HERE.md", "AGENTS.md", "CLAUDE.md", "AGENT_QUICKSTART.md", "OPERATING_CONTRACT.md"):
+        content = (ROOT / path).read_text(encoding="utf-8")
+        assert content.startswith("# jonthon"), path
+        assert "JONTHON.md" in content, path
+    standalone = (ROOT / "docs/chatgpt-conversation-instructions.md").read_text(encoding="utf-8")
+    assert "## Copyable jonthon Instruction Pack" in standalone and "Legacy `Mira`" in standalone
+    print("ok canonical brand and legacy entry compatibility")
+
+
 def main() -> int:
+    test_jonthon_brand_contract()
     with tempfile.TemporaryDirectory(prefix="mira-repo-contracts-") as tmp_dir:
         tmp = Path(tmp_dir)
         test_derived_calculation_requires_formula_or_ledger(tmp)
