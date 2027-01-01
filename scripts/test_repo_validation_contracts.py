@@ -232,9 +232,8 @@ def test_generated_manifest_classifies_earnings_and_calculation_artifacts(tmp: P
     print("ok generated manifest classifies earnings and calculation artifacts")
 
 
-def test_standalone_instruction_pack_contract() -> None:
-    """Verify only the pasteable pack, not the full repository or starter text."""
-    doc = (ROOT / "docs/chatgpt-conversation-instructions.md").read_text(encoding="utf-8")
+def standalone_instruction_pack_errors(doc: str) -> dict[str, list[str]]:
+    """Check the pasteable pack; this is syntax/polarity lint, not semantic proof."""
     section = doc.split("## Copyable Mira Instruction Pack", 1)
     if len(section) != 2:
         raise SystemExit("FAIL: standalone instruction pack heading missing")
@@ -271,11 +270,37 @@ def test_standalone_instruction_pack_contract() -> None:
     # incidental mentions of holdings/margin in portfolio and instrument sections.
     if not re.search(r"keep account identifiers, holdings, balances, margin and raw exports private", pack):
         missing.setdefault("private data", []).append("explicit protected-data list")
+    prohibition = "do not issue autonomous orders or position-size instructions"
+    if prohibition not in pack:
+        missing.setdefault("no autonomous orders", []).append("explicit negative instruction")
+    if re.search(r"(?<!do not )\bissue autonomous orders", pack):
+        missing.setdefault("no autonomous orders", []).append("conflicting affirmative wording")
+    return missing
+
+
+def test_standalone_instruction_pack_contract() -> None:
+    doc = (ROOT / "docs/chatgpt-conversation-instructions.md").read_text(encoding="utf-8")
+    missing = standalone_instruction_pack_errors(doc)
     if missing:
         for name, terms in missing.items():
             print(f"FAIL: standalone pack {name}: missing {', '.join(terms)}")
         raise SystemExit(1)
-    print(f"ok standalone instruction pack: {len(contracts)} contract groups")
+    print("ok standalone instruction pack: 11 contract groups")
+
+
+def test_standalone_instruction_pack_order_polarity() -> None:
+    doc = (ROOT / "docs/chatgpt-conversation-instructions.md").read_text(encoding="utf-8")
+    assert not standalone_instruction_pack_errors(doc)
+    phrase = "Do not issue autonomous orders or position-size instructions."
+    assert phrase in doc
+    for mutant in (
+        doc.replace(phrase, "Issue autonomous orders or position-size instructions."),
+        doc.replace(phrase, ""),
+        doc.replace(phrase, phrase + " Issue autonomous orders when appropriate."),
+    ):
+        assert mutant != doc
+        assert "no autonomous orders" in standalone_instruction_pack_errors(mutant)
+    print("ok standalone order polarity: 3 harmful mutations rejected")
 
 
 def main() -> int:
@@ -291,6 +316,7 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="mira-repo-contracts-") as tmp_dir:
         test_generated_manifest_classifies_earnings_and_calculation_artifacts(Path(tmp_dir))
     test_standalone_instruction_pack_contract()
+    test_standalone_instruction_pack_order_polarity()
     print("repo_validation_contract_tests: pass")
     return 0
 
